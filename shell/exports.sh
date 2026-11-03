@@ -40,10 +40,10 @@ path=(
 	"/usr/bin"
 	"/usr/sbin"
 	"/sbin"
-	$path
+	${path[@]:-}
 )
 
 # zsh: keep only the first occurrence of each directory (bash has no typeset -U)
-[[ -n $ZSH_VERSION ]] && typeset -U path
+[[ -n ${ZSH_VERSION:-} ]] && typeset -U path
 
 export path
