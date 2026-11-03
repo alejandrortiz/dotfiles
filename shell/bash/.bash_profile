@@ -10,4 +10,3 @@ export PATH="/Users/alejandro.ortiz/.rd/bin:$PATH"
 
 # Gestor de versiones de herramientas (Java, Maven, PHP...). Sustituye a SDKMAN el 2026-09-28.
 eval "$(mise activate bash)"
-. "$HOME/.cargo/env"
