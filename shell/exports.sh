@@ -9,7 +9,6 @@ export CODELY_THEME_PWD_MODE="short" # full, short, home_relative
 # ------------------------------------------------------------------------------
 # Languages
 # ------------------------------------------------------------------------------
-export JAVA_HOME='/Library/Java/JavaVirtualMachines/amazon-corretto-15.jdk/Contents/Home'
 export GEM_HOME="$HOME/.gem"
 export GOPATH="$HOME/.go"
 
@@ -31,12 +30,9 @@ path=(
 	"$HOME/bin"
 	"$DOTLY_PATH/bin"
 	"$DOTFILES_PATH/bin"
-	"$JAVA_HOME/bin"
 	"$GEM_HOME/bin"
 	"$GOPATH/bin"
 	"$HOME/.cargo/bin"
-	"/usr/local/opt/ruby/bin"
-	"/usr/local/opt/python/libexec/bin"
 	"/opt/homebrew/bin"
 	"/usr/local/bin"
 	"/usr/local/sbin"
@@ -44,7 +40,10 @@ path=(
 	"/usr/bin"
 	"/usr/sbin"
 	"/sbin"
-	"$path"
+	$path
 )
+
+# zsh: keep only the first occurrence of each directory (bash has no typeset -U)
+[[ -n $ZSH_VERSION ]] && typeset -U path
 
 export path
