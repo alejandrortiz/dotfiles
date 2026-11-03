@@ -21,8 +21,6 @@ prompt_personal_status() {
 
   F_VDOBLE="\033#6"
 
-  local -r docker_count=$(docker ps | awk 'NR>1 && $NF !~ /k8s/' | wc -l)
-
   #if [[ ${docker_count} -gt 0 ]]; then
     # prompt_icons="$prompt_icons  "
   #fi
