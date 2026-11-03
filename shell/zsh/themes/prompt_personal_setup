@@ -16,22 +16,6 @@ prompt_personal_git() {
   [[ -n ${git_info} ]] && print -n "%F{white} on${(e)git_info[prompt]}"
 }
 
-prompt_personal_status() {
-  local prompt_icons=""
-
-  F_VDOBLE="\033#6"
-
-  #if [[ ${docker_count} -gt 0 ]]; then
-    # prompt_icons="$prompt_icons  "
-  #fi
-
-  if [ ! -z  "$prompt_icons" ]; then
-    print -n "%F{cyan}::${prompt_icons}::"
-  else
-    print -n ""
-  fi
-}
-
 prompt_personal_precmd() {
   (( ${+functions[git-info]} )) && git-info
 }
@@ -47,7 +31,7 @@ prompt_personal_setup() {
   zstyle ':zim:git-info:dirty' format '%F{yellow}$DIRTY'
   zstyle ':zim:git-info:keys' format 'prompt' ' %F{cyan}%b%c %C%D'
 
-  PS1="\$(prompt_personal_status) \$(prompt_personal_pwd)\$(prompt_personal_git)%f
+  PS1=" \$(prompt_personal_pwd)\$(prompt_personal_git)%f
  %F{cyan}>%F{reset} "
 }
 
