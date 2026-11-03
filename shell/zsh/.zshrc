@@ -10,7 +10,15 @@ setopt +o nomatch
 
 ZSH_HIGHLIGHT_HIGHLIGHTERS=(main brackets)
 
-# Start Zim
+# Start Zim. It isn't versioned: download zimfw if missing, and install
+# modules / rebuild init.zsh when .zimrc is newer (official zimfw bootstrap).
+if [[ ! -e "$ZIM_HOME/zimfw.zsh" ]]; then
+  curl -fsSL --create-dirs -o "$ZIM_HOME/zimfw.zsh" \
+    https://github.com/zimfw/zimfw/releases/latest/download/zimfw.zsh
+fi
+if [[ ! "$ZIM_HOME/init.zsh" -nt "${ZIM_CONFIG_FILE:-${ZDOTDIR:-$HOME}/.zimrc}" ]]; then
+  source "$ZIM_HOME/zimfw.zsh" init
+fi
 source "$ZIM_HOME/init.zsh"
 
 # Async mode for autocompletion
