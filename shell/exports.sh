@@ -11,6 +11,8 @@ export CODELY_THEME_PWD_MODE="short" # full, short, home_relative
 # ------------------------------------------------------------------------------
 export GEM_HOME="$HOME/.gem"
 export GOPATH="$HOME/.go"
+export COMPOSER_HOME="$HOME/.composer"
+export EDITOR=nano
 
 # ------------------------------------------------------------------------------
 # Apps
@@ -26,8 +28,14 @@ export FZF_DEFAULT_OPTS="--color=$fzf_colors --reverse"
 # ------------------------------------------------------------------------------
 # Path - The higher it is, the more priority it has
 # ------------------------------------------------------------------------------
+# Rancher Desktop y Docker Desktop: van aquí y no en los bloques que cada app escribe en el
+# .zshrc/.bashrc (con la ruta del usuario fija). En Rancher: Preferences > Application >
+# Environment > PATH management = Manual, o volverá a escribirlos. Un directorio que no
+# existe (Linux) no molesta en el PATH.
 path=(
 	"$HOME/bin"
+	"$HOME/.rd/bin"
+	"$HOME/.local/bin"
 	"$DOTLY_PATH/bin"
 	"$DOTFILES_PATH/bin"
 	"$GEM_HOME/bin"
@@ -40,6 +48,7 @@ path=(
 	"/usr/bin"
 	"/usr/sbin"
 	"/sbin"
+	"$HOME/.docker/bin"
 	${path[@]:-}
 )
 

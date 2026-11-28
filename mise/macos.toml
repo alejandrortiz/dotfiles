@@ -1,0 +1,12 @@
+# Solo macOS: se enlaza en ~/.config/mise/conf.d/ desde symlinks/conf.macos.yaml (mise lee conf.d siempre).
+# Las rutas de ICU son de Homebrew en Apple Silicon; en Linux no aplican.
+
+# PHP (plugin vfox-php): enlaza ICU de forma estática. Por defecto el plugin lo enlaza dinámicamente
+# contra el keg versionado (/opt/homebrew/opt/icu4c@78) y el soname lleva la versión mayor
+# (libicuio.78.dylib); cada `brew upgrade` de ICU borra ese keg y la PHP de mise deja de arrancar.
+# Con ICU estático el binario no depende de ningún ICU instalado. Solo lo lee el plugin de PHP.
+# configure descarta las rutas a .a de ICU_LIBS (PHP_EVAL_LIBLINE solo admite -l/-L), así que
+# ~/.local/lib/icu-static tiene solo enlaces a las .a del keg sin versión (/opt/homebrew/opt/icu4c),
+# y -licu* las encuentra a ellas y no a las .dylib. Esos enlaces los crea symlinks/conf.macos.yaml.
+[env]
+PHP_EXTRA_CONFIGURE_OPTIONS = "ICU_CFLAGS='-I/opt/homebrew/opt/icu4c/include' ICU_LIBS='-L{{env.HOME}}/.local/lib/icu-static -licuio -licui18n -licuuc -licudata -lc++'"

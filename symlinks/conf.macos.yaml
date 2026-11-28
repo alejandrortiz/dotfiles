@@ -17,3 +17,11 @@
     ~/bin/sed: /opt/homebrew/bin/gsed
     ~/bin/touch: /opt/homebrew/bin/gtouch
     ~/bin/zsh: /opt/homebrew/bin/zsh
+    ~/.config/mise/conf.d/macos.toml: mise/macos.toml
+    # ICU estático para la PHP de mise (ver mise/macos.toml)
+    ~/.local/lib/icu-static/libicudata.a: /opt/homebrew/opt/icu4c/lib/libicudata.a
+    ~/.local/lib/icu-static/libicui18n.a: /opt/homebrew/opt/icu4c/lib/libicui18n.a
+    ~/.local/lib/icu-static/libicuio.a: /opt/homebrew/opt/icu4c/lib/libicuio.a
+    ~/.local/lib/icu-static/libicuuc.a: /opt/homebrew/opt/icu4c/lib/libicuuc.a
+    # Poda semanal de Docker Desktop (su plist lo genera y carga restoration_scripts/30-macos-launchd.sh)
+    ~/bin/docker-prune-semanal.sh: os/mac/bin/docker-prune-semanal.sh
