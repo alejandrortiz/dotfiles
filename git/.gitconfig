@@ -1,0 +1,23 @@
+# Base pública (este repo es público): nada de correos de trabajo, tokens ni rutas de una máquina.
+# Lo propio de cada máquina va en ~/.gitconfig.local (no versionado; plantilla en git/.gitconfig.local.example).
+[user]
+	name = Alejandro Ortiz
+
+# Primero lo local (correo por defecto de esta máquina) y después las identidades por remoto,
+# que mandan sobre él porque git aplica el último valor leído.
+[include]
+	path = ~/.gitconfig.local
+
+# Identidad por REMOTO, no por carpeta: vale para cualquier clon en cualquier ruta.
+# ~/.gitconfig-alesquare no se versiona (su correo es un alias privado); si falta, git lo ignora.
+[includeIf "hasconfig:remote.*.url:git@gitlab.com:alesquarelab/**"]
+	path = ~/.gitconfig-alesquare
+# Namespace personal de GitLab (cortex, engram): misma identidad que el grupo. El patrón distingue mayúsculas.
+[includeIf "hasconfig:remote.*.url:git@gitlab.com:aleSquare/**"]
+	path = ~/.gitconfig-alesquare
+[includeIf "hasconfig:remote.*.url:https://gitlab.com/aleSquare/**"]
+	path = ~/.gitconfig-alesquare
+[includeIf "hasconfig:remote.*.url:https://github.com/alejandrortiz/**"]
+	path = ~/.gitconfig-personal
+[includeIf "hasconfig:remote.*.url:git@github.com:alejandrortiz/**"]
+	path = ~/.gitconfig-personal

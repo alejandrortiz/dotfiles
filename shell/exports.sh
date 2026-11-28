@@ -11,6 +11,8 @@ export CODELY_THEME_PWD_MODE="short" # full, short, home_relative
 # ------------------------------------------------------------------------------
 export GEM_HOME="$HOME/.gem"
 export GOPATH="$HOME/.go"
+export COMPOSER_HOME="$HOME/.composer"
+export EDITOR=nano
 
 # ------------------------------------------------------------------------------
 # Apps
@@ -26,8 +28,11 @@ export FZF_DEFAULT_OPTS="--color=$fzf_colors --reverse"
 # ------------------------------------------------------------------------------
 # Path - The higher it is, the more priority it has
 # ------------------------------------------------------------------------------
+# ~/.docker/bin (Docker Desktop) va aquí y no en el bloque que la app escribe en .bash_profile
+# con la ruta del usuario fija. Un directorio que no existe (Linux) no molesta en el PATH.
 path=(
 	"$HOME/bin"
+	"$HOME/.local/bin"
 	"$DOTLY_PATH/bin"
 	"$DOTFILES_PATH/bin"
 	"$GEM_HOME/bin"
@@ -40,6 +45,7 @@ path=(
 	"/usr/bin"
 	"/usr/sbin"
 	"/sbin"
+	"$HOME/.docker/bin"
 	${path[@]:-}
 )
 

@@ -35,12 +35,6 @@ prompt ${DOTLY_THEME:-codely}
 source "$DOTLY_PATH/shell/zsh/bindings/dot.zsh"
 source "$DOTLY_PATH/shell/zsh/bindings/reverse_search.zsh"
 
-### MANAGED BY RANCHER DESKTOP START (DO NOT EDIT)
-export PATH="/Users/alejandro.ortiz/.rd/bin:$PATH"
-### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
-
 # Gestor de versiones de herramientas (Java, Maven, PHP...). Sustituye a SDKMAN el 2026-09-28.
 # Debe ir al final: activate reordena el PATH y quiere ser el ultimo en hacerlo.
-eval "$(mise activate zsh)"
-export EDITOR=nano
-export COMPOSER_HOME="$HOME/.composer"
+command -v mise >/dev/null && eval "$(mise activate zsh)"

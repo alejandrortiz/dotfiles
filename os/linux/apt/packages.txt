@@ -1,0 +1,13 @@
+build-essential
+ca-certificates
+curl
+fonts-firacode
+fzf
+git
+gnupg
+httpie
+python-is-python3
+python3
+unzip
+wget
+zsh

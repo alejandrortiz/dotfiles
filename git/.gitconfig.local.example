@@ -1,0 +1,8 @@
+# ~/.gitconfig.local — propio de esta máquina, NO versionado. Lo crea restoration_scripts/20-gitconfig-local.sh.
+# Rellena el correo por defecto (el de los repos que no casan con ningún includeIf de ~/.gitconfig).
+[user]
+#	email = tu-correo@ejemplo.com
+
+# Credenciales: usa un helper, nunca el token dentro de la URL.
+# macOS:  [credential] helper = osxkeychain
+# Linux:  [credential] helper = /usr/share/doc/git/contrib/credential/libsecret/git-credential-libsecret

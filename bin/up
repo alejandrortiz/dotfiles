@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# up: actualiza todo lo del equipo, en macOS y en Ubuntu.
+#   up            actualiza
+#   up --dry-run  solo enseña qué ejecutaría
+# Cada paso va por separado: si uno falla, se avisa, siguen los demás y al final sale con error.
+set -uo pipefail
+
+dry=false
+case "${1:-}" in
+  -n | --dry-run) dry=true ;;
+  "") ;;
+  *) echo "Uso: up [--dry-run]" >&2; exit 2 ;;
+esac
+
+failed=()
+has() { command -v "$1" >/dev/null 2>&1; }
+step() { # título comando...
+  local title="$1"; shift
+  printf '\n\033[1m▶ %s\033[0m\n' "$title"
+  if $dry; then printf '  %q' "$@"; echo; return; fi
+  "$@" || { failed+=("$title"); printf '\033[31m✗ %s ha fallado\033[0m\n' "$title"; }
+}
+
+# ── Sistema y aplicaciones ─────────────────────────────────────────
+if [[ "$(uname -s)" == Darwin ]]; then
+  step "Homebrew: índice" brew update
+  step "Homebrew: fórmulas y apps" brew upgrade # incluye mise y Claude Code (cask)
+  has mas && step "App Store" mas upgrade
+  step "Homebrew: limpieza" brew cleanup
+elif has apt-get; then
+  $dry || sudo -v || exit 1 # la contraseña una vez, al principio
+  step "apt: índice" sudo apt-get update
+  step "apt: paquetes" sudo apt-get upgrade -y # incluye Brave, VS Code y Docker (repositorios propios)
+  step "apt: limpieza" sudo apt-get autoremove -y
+  has snap && step "Snap" sudo snap refresh # Bitwarden y bw
+  has flatpak && step "Flatpak" sudo flatpak update -y --noninteractive # DBeaver, Bruno, Obsidian
+  # En Linux, Claude Code viene de su instalador, que también se actualiza solo; esto no espera a que lo haga.
+  [[ "$(command -v claude)" == "$HOME/.local/bin/claude" ]] && step "Claude Code" claude update
+fi
+
+# ── Herramientas de terminal (mise) ───────────────────────────────
+if has mise; then
+  # En macOS mise viene de Homebrew (ya actualizado arriba); en Linux, de su instalador.
+  [[ "$(command -v mise)" == "$HOME/.local/bin/mise" ]] && step "mise: el propio mise" mise self-update --yes
+  step "mise: herramientas (dentro de las versiones fijadas en mise/config.toml)" mise upgrade --yes
+  step "mise: versiones que ya no pide ninguna configuración" mise prune --yes
+fi
+
+# ── Editor y shell ────────────────────────────────────────────────
+code_bin="$(command -v code || true)"
+mac_code="/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code"
+[[ -z "$code_bin" && -x "$mac_code" ]] && code_bin="$mac_code"
+[[ -n "$code_bin" ]] && step "VS Code: extensiones" "$code_bin" --update-extensions
+
+zimfw="${ZIM_HOME:-${DOTFILES_PATH:-$HOME/.dotfiles}/shell/zsh/.zim}/zimfw.zsh"
+if [[ -f "$zimfw" ]]; then
+  step "zim: el propio zim" zsh "$zimfw" upgrade
+  step "zim: módulos" zsh "$zimfw" update
+fi
+
+echo
+if ((${#failed[@]})); then
+  printf '\033[31m✗ Han fallado %d pasos:\033[0m\n' "${#failed[@]}"
+  printf '  - %s\n' "${failed[@]}"
+  exit 1
+fi
+$dry && echo "Nada ejecutado (--dry-run)." || echo "✓ Todo actualizado."

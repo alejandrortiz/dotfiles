@@ -8,7 +8,8 @@ EXPORTED_PATH=$(
   IFS=":"
   echo "${path[*]}"
 )
-export PATH="$PATH:$EXPORTED_PATH"
+# Delante, como en zsh: el orden de exports.sh manda (p. ej. el docker de Rancher en ~/.rd/bin).
+export PATH="$EXPORTED_PATH:$PATH"
 
 themes_paths=(
   "$DOTFILES_PATH/shell/bash/themes"
@@ -48,8 +49,4 @@ if [ -n "$(ls -A "$DOTFILES_PATH/shell/bash/completions/")" ]; then
     source "$bash_file"
   done
 fi
-
-### MANAGED BY RANCHER DESKTOP START (DO NOT EDIT)
-export PATH="/Users/alejandro.ortiz/.rd/bin:$PATH"
-### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
