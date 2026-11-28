@@ -9,7 +9,7 @@
 	path = ~/.gitconfig.local
 
 # Identidad por REMOTO, no por carpeta: vale para cualquier clon en cualquier ruta.
-# ~/.gitconfig-alesquare no se versiona (su correo es un alias privado); si falta, git lo ignora.
+# ~/.gitconfig-alesquare no va aquí (su correo es un alias privado): lo enlaza el repo privado myelin. Si falta, git lo ignora.
 [includeIf "hasconfig:remote.*.url:git@gitlab.com:alesquarelab/**"]
 	path = ~/.gitconfig-alesquare
 # Namespace personal de GitLab (cortex, engram): misma identidad que el grupo. El patrón distingue mayúsculas.

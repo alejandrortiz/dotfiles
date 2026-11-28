@@ -59,12 +59,21 @@ install_jetbrains_toolbox() {
   ln -sf "$HOME/.local/opt/jetbrains-toolbox/bin/jetbrains-toolbox" "$HOME/.local/bin/jetbrains-toolbox"
 }
 
+# Bitwarden por Snap, no por Flatpak: con Flatpak hay casos sin socket del agente SSH
+# (https://community.bitwarden.com/t/on-linux-with-bitwarden-flatpak-no-bitwarden-ssh-agent-sock/83114).
+# Snap también trae el CLI `bw` (https://bitwarden.com/help/cli/), que no tiene paquete apt.
+install_bitwarden() {
+  command -v snap >/dev/null || sudo apt-get install -y snapd
+  snap list bitwarden >/dev/null 2>&1 || sudo snap install bitwarden
+  snap list bw >/dev/null 2>&1 || sudo snap install bw
+}
+
 install_claude_code() {
   command -v claude >/dev/null || [[ -x "$HOME/.local/bin/claude" ]] && return 0
   curl -fsSL https://claude.ai/install.sh | bash
 }
 
-for app in brave vscode docker flatpaks jetbrains_toolbox claude_code; do
+for app in brave vscode docker flatpaks bitwarden jetbrains_toolbox claude_code; do
   bash -euo pipefail -c "$(declare -f ubuntu_repo "install_$app"); install_$app" ||
     echo "AVISO: no se pudo instalar $app; el resto sigue. Reintenta con ~/.dotfiles/bootstrap.sh" >&2
 done

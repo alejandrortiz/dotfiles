@@ -1,6 +1,8 @@
 tap "denisidoro/tools"
 # Bourne-Again SHell, a UNIX command interpreter
 brew "bash"
+# Secure and free password manager for all of your devices
+brew "bitwarden-cli"
 # GNU File, Shell, and Text utilities
 brew "coreutils"
 # Collection of GNU find, xargs, and locate
@@ -61,8 +63,8 @@ brew "readline"
 brew "sqlite"
 brew "webp"
 brew "zlib"
-# Command-line interface for 1Password
-cask "1password-cli"
+# Open source desktop password manager (also the SSH agent: see shell/exports.sh)
+cask "bitwarden"
 # Web browser focusing on privacy
 cask "brave-browser"
 # Terminal-based AI coding assistant

@@ -24,19 +24,23 @@ ya configurado, no sobre uno limpio.
 
 ## Después, a mano (lo que no puede ir en un repo público)
 
-1. **Secretos.** En macOS, con el CLI de 1Password (`op`, viene en el Brewfile): `op signin` y luego
-   `op read "op://<bóveda>/<elemento>/<campo>" > <destino>`. En Ubuntu no hay `op`: cópialos a mano desde la app o el Mac.
-   - Clave age de SOPS: `~/age-key.txt` (`chmod 600`).
-   - Claves SSH en `~/.ssh/` (`chmod 600`).
-   - `~/.gitconfig-alesquare` (identidad de los repos de `gitlab.com:alesquarelab`; su correo es un alias privado).
+1. **Secretos, desde Bitwarden** (personal; la app y el CLI `bw` vienen en el Brewfile, y en Ubuntu por Snap).
+   - **Claves SSH**: no se copian. Abre la app, inicia sesión y activa el agente en la barra de menú,
+     *Bitwarden → Settings… (⌘,) → Enable SSH agent*. En una terminal nueva, `ssh-add -L` debe listarlas
+     (`shell/exports.sh` apunta `SSH_AUTH_SOCK` al socket de Bitwarden).
+   - **Clave age de SOPS**, con el CLI: `export BW_SESSION="$(bw login --raw)"` (o `bw unlock --raw`), luego
+     `bw get notes "age-key (SOPS)" > ~/age-key.txt && chmod 600 ~/age-key.txt` y `bw lock`.
 2. **`~/.gitconfig.local`**: el correo por defecto de la máquina y el *credential helper* (ver la plantilla
    `git/.gitconfig.local.example`). Nunca un token dentro de una URL.
 3. **Ubuntu**: cierra sesión y vuelve a entrar, para usar `docker` sin sudo (grupo `docker`) y ver las apps de Flatpak
    en el menú. JetBrains Toolbox: ejecuta `jetbrains-toolbox` una vez; desde ahí se instala IntelliJ.
-4. **Configuración de agentes de IA** ([engram](https://gitlab.com/aleSquare/engram), privado): con las claves SSH del
-   paso 1 ya copiadas, repite `~/.dotfiles/bootstrap.sh`. `restoration_scripts/50-engram.sh` lo clona (o lo actualiza)
-   y lo instala; sin acceso a GitLab solo avisa. Si `~/Code/homelab` no existía, repítelo después de clonarlo para
-   que la memoria apunte a engram.
+4. **Repos privados**: con el agente SSH del paso 1 activo, en una terminal nueva repite `~/.dotfiles/bootstrap.sh`.
+   Sin acceso a GitLab, cada uno solo avisa.
+   - [engram](https://gitlab.com/aleSquare/engram), configuración de agentes de IA: `restoration_scripts/50-engram.sh`
+     lo clona (o lo actualiza) y lo instala. Si `~/Code/homelab` no existía, repítelo después de clonarlo para que la
+     memoria apunte a engram.
+   - [myelin](https://gitlab.com/aleSquare/myelin), configuración personal (`~/.ssh/config`, `~/.gitconfig-alesquare`):
+     `restoration_scripts/60-myelin.sh` lo clona (o lo actualiza) y enlaza sus ficheros.
 5. Abre una terminal nueva.
 
 ## Qué va dónde

@@ -25,6 +25,17 @@ fi
 
 export FZF_DEFAULT_OPTS="--color=$fzf_colors --reverse"
 
+# Agente SSH de Bitwarden (app de escritorio, Ajustes → Enable SSH agent). Rutas según
+# https://bitwarden.com/help/ssh-agent/: macOS (.dmg/cask) y Linux nativo, y Snap en Ubuntu.
+# Sin socket (app no instalada o agente apagado) se queda el agente del sistema.
+for bw_sock in "$HOME/.bitwarden-ssh-agent.sock" "$HOME/snap/bitwarden/current/.bitwarden-ssh-agent.sock"; do
+	if [ -S "$bw_sock" ]; then
+		export SSH_AUTH_SOCK="$bw_sock"
+		break
+	fi
+done
+unset bw_sock
+
 # ------------------------------------------------------------------------------
 # Path - The higher it is, the more priority it has
 # ------------------------------------------------------------------------------
