@@ -1,0 +1,74 @@
+# Comandos
+
+Lo que añaden estos dotfiles a la terminal, en macOS y Ubuntu salvo que se indique.
+
+## Mantenimiento del equipo
+
+| Comando | Qué hace |
+|---|---|
+| `up` | Actualiza todo el equipo (ver abajo). Si un paso falla, sigue con el resto y al final dice cuál falló. |
+| `up --dry-run` | Enseña lo que haría `up`, sin ejecutar nada. |
+| `~/.dotfiles/bootstrap.sh` | Configura un equipo nuevo o re-aplica la configuración. Se puede repetir: paquetes, enlaces, mise, apps y engram. |
+| `dot self install` | Solo la parte de dotly: enlaces de `symlinks/`, zim y `restoration_scripts/`. |
+| `dot package import` | Instala lo de `os/*/` (Brewfile o `packages.txt`) y las extensiones de `editors/code/extensions.txt`. |
+| `~/.engram/install.sh` | Re-aplica la configuración de agentes de IA. `--diff` enseña cambios hechos fuera del repo; `--force` los descarta. |
+
+### Qué actualiza `up`
+
+| | macOS | Ubuntu |
+|---|---|---|
+| Sistema y apps | `brew update` + `brew upgrade` (incluye mise y Claude Code) + `mas upgrade` (App Store) + `brew cleanup` | `apt-get update` + `upgrade -y` (incluye Brave, VS Code y Docker) + `autoremove -y`, `snap refresh` (Bitwarden), `flatpak update` (DBeaver, Bruno, Obsidian), `claude update` |
+| Herramientas de terminal | `mise upgrade` (dentro de las versiones fijadas en `mise/config.toml`) y `mise prune` (borra versiones que ya no pide ninguna configuración) | Lo mismo, más `mise self-update` |
+| Editor y shell | Extensiones de VS Code y zim (`zimfw upgrade` + `update`) | Lo mismo |
+
+En Ubuntu pide la contraseña de sudo una vez, al principio. `mise upgrade` no salta de minor: para pasar a otra versión
+fijada, cámbiala en `mise/config.toml`. No actualiza los paquetes globales de npm, pip ni cargo (las herramientas van por
+mise) ni el propio dotly.
+
+## Navegación
+
+| Comando | Qué hace |
+|---|---|
+| `..` / `...` | Sube uno o dos directorios. |
+| `~` | Va a `$HOME`. |
+| `dotfiles` | Va a `~/.dotfiles`. |
+| `j <texto>` | Salta al directorio frecuente que coincida (z). |
+| `cdd` | Elige con fzf un subdirectorio y entra. |
+| `recent_dirs` | Elige con fzf entre los directorios visitados en la sesión. |
+| `ll` / `la` | `ls -l` / `ls -la`. |
+| `o.` | Abre el directorio actual en Finder. **Solo macOS** (`open`). |
+| `c.` | Abre el directorio actual en VS Code. Necesita el comando `code` en el PATH, y en este Mac no lo está. |
+| `i.` | Abre el directorio actual en IntelliJ. Necesita el comando `idea`, que crea JetBrains Toolbox (*Settings → Tools → Shell scripts*). |
+
+## Git
+
+| Comando | Equivale a |
+|---|---|
+| `gs` | `git status -sb` |
+| `gaa` | `git add -A` |
+| `gc` | Commit guiado de dotly (`dot git commit`) |
+| `gca` | `git add --all && git commit --amend --no-edit` (rehace el último commit) |
+| `gco` | `git checkout` |
+| `gb` | `git branch` |
+| `gd` | Diff legible (`dot git pretty-diff`) |
+| `gl` | Log legible (`dot git pretty-log`) |
+| `gf` | `git fetch --all -p` |
+| `gpl` | `git pull --rebase --autostash` |
+| `gps` | `git push` |
+| `gpsf` | `git push --force`. Cuidado: pisa la rama remota |
+
+## Otros
+
+| Comando | Qué hace |
+|---|---|
+| `dot` | Todos los scripts de dotly; sin argumentos, buscador con fzf. |
+| `sdot` | `dot` sin depender de las variables de entorno de la shell (p. ej. desde un script). |
+| `dot docker logs` | Elige con fzf un contenedor en marcha y sigue sus logs. |
+| `dot gen uuid` | Genera un UUID y lo copia al portapapeles. **Solo macOS** (`pbcopy`). |
+| `k <pid>` | `kill -9`. |
+| `sudo <alias>` | Los alias también funcionan detrás de `sudo`. |
+
+## Automático (sin comando)
+
+- **macOS**: cada semana, un LaunchAgent poda Docker Desktop: imágenes y caché de build sin usar en más de 7 días, y
+  volúmenes anónimos. Script en `os/mac/bin/docker-prune-semanal.sh`, plantilla en `os/mac/launchd/`.

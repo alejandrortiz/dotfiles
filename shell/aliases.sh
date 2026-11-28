@@ -27,5 +27,4 @@ alias k='kill -9'
 alias i.='(idea $PWD &>/dev/null &)'
 alias c.='(code $PWD &>/dev/null &)'
 alias o.='open .'
-# mise va aparte: dotly no lo actualiza. Con ; para que un fallo de brew no impida el resto.
-alias up='dot package update_all; mise upgrade; mise prune --yes'
+# `up` (actualizar todo) es un script: bin/up.
