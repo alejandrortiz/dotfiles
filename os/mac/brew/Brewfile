@@ -27,6 +27,8 @@ brew "mise"
 brew "openspec"
 # Interpreted, interactive, object-oriented programming language
 brew "python@3.13"
+# Display directories as trees (with optional color/HTML output)
+brew "tree"
 # Internet file retriever
 brew "wget"
 # UNIX shell (command interpreter)
