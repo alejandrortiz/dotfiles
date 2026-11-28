@@ -6,9 +6,11 @@
   set -uo pipefail
   repo="${ENGRAM_REPO:-git@gitlab.com:aleSquare/engram.git}"
   dir="$HOME/.engram"
-  # Sin preguntas: BatchMode falla en vez de pedir contraseña; accept-new guarda la huella de gitlab.com
-  # la primera vez (en un equipo nuevo no está en known_hosts) y rechaza si después cambia.
-  export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=accept-new"
+  # Sin preguntas (BatchMode) y solo contra las claves de gitlab.com fijadas en el repo: justo después se
+  # ejecuta install.sh de lo descargado, así que no se acepta una huella nueva a ciegas. Las claves se
+  # comprobaron contra las huellas de https://docs.gitlab.com/user/gitlab_com/ (28-nov-2026).
+  known_hosts="${DOTFILES_PATH:-$HOME/.dotfiles}/ssh/known_hosts.gitlab"
+  export GIT_SSH_COMMAND="ssh -o BatchMode=yes -o ConnectTimeout=10 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$known_hosts"
   # install.sh usa jq, que viene de mise (10-mise.sh) y aún no está en el PATH de esta shell.
   export PATH="$HOME/.local/share/mise/shims:$PATH"
 
