@@ -33,8 +33,10 @@ ya configurado, no sobre uno limpio.
    `git/.gitconfig.local.example`). Nunca un token dentro de una URL.
 3. **Ubuntu**: cierra sesión y vuelve a entrar, para usar `docker` sin sudo (grupo `docker`) y ver las apps de Flatpak
    en el menú. JetBrains Toolbox: ejecuta `jetbrains-toolbox` una vez; desde ahí se instala IntelliJ.
-4. **Configuración de agentes de IA** (repo privado, necesita las claves SSH del paso 1):
-   `git clone git@gitlab.com:aleSquare/engram.git ~/.engram && ~/.engram/install.sh`
+4. **Configuración de agentes de IA** ([engram](https://gitlab.com/aleSquare/engram), privado): con las claves SSH del
+   paso 1 ya copiadas, repite `~/.dotfiles/bootstrap.sh`. `restoration_scripts/50-engram.sh` lo clona (o lo actualiza)
+   y lo instala; sin acceso a GitLab solo avisa. Si `~/Code/homelab` no existía, repítelo después de clonarlo para
+   que la memoria apunte a engram.
 5. Abre una terminal nueva.
 
 ## Qué va dónde
