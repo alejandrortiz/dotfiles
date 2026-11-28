@@ -1,20 +1,6 @@
 tap "denisidoro/tools"
-# Simple, modern, secure file encryption
-brew "age"
-# Automate deployment, configuration, and upgrading
-brew "ansible"
 # Bourne-Again SHell, a UNIX command interpreter
 brew "bash"
-# Clone of cat(1) with syntax highlighting and Git integration
-brew "bat"
-# Parser generator
-brew "bison"
-# Freely available high-quality data compressor
-brew "bzip2"
-# General-purpose scripting language
-brew "php"
-# Dependency Manager for PHP
-brew "composer"
 # GNU File, Shell, and Text utilities
 brew "coreutils"
 # Collection of GNU find, xargs, and locate
@@ -25,58 +11,54 @@ brew "fzf"
 brew "git"
 # GNU implementation of the famous stream editor
 brew "gnu-sed"
-# Agent multiplexer that lives in your terminal
-brew "herdr"
 # User-friendly cURL replacement (command-line HTTP client)
 brew "httpie"
-# Review-first terminal diff viewer for agent-authored changesets
-brew "hunk"
-# Command-line benchmarking tool
-brew "hyperfine"
-# Lightweight and flexible command-line JSON processor
-brew "jq"
 # Modern load testing tool, using Go and JavaScript
 brew "k6"
-# Conversion library
-brew "libiconv"
 # Apache Kafka C/C++ library
 brew "librdkafka"
-# GNOME XML library
-brew "libxml2"
 # Utility for directing compilation
 brew "make"
 # Mac App Store command-line interface
 brew "mas"
 # Polyglot runtime manager (asdf rust clone)
 brew "mise"
-# Open-source, cross-platform JavaScript runtime environment
-brew "node"
 # Spec-driven development (SDD) for AI coding assistants
 brew "openspec"
-# Drop-in replacement for Terraform. Infrastructure as Code Tool
-brew "opentofu"
-# General-purpose scripting language
-brew "php@8.3"
-# Package compiler and linker metadata toolkit
-brew "pkgconf"
 # Interpreted, interactive, object-oriented programming language
 brew "python@3.13"
-# Generate C-based recognizers from regular expressions
-brew "re2c"
-# CLI proxy to minimize LLM token consumption
-brew "rtk"
-# Autoformat shell script source code
-brew "shfmt"
-# Editor of encrypted files
-brew "sops"
 # Internet file retriever
 brew "wget"
-# Process YAML, JSON, XML, CSV and properties documents from the CLI
-brew "yq"
-# General-purpose lossless data-compression library
-brew "zlib"
 # UNIX shell (command interpreter)
 brew "zsh"
+# Librerías para la PHP que compila mise por proyecto (ya no hay php de brew que las arrastre).
+# Sacadas de `php-config --configure-options` y `otool -L` de las PHP de mise (2026-11-28); sin
+# ellas, `brew autoremove` las borraría y esas PHP dejarían de arrancar. icu4c además da las .a
+# de ~/.local/lib/icu-static (ver mise/macos.toml).
+brew "autoconf"
+brew "bison"
+brew "bzip2"
+brew "curl"
+brew "freetype"
+brew "gettext"
+brew "gmp"
+brew "icu4c"
+brew "jpeg-turbo"
+brew "krb5"
+brew "libiconv"
+brew "libpng"
+brew "libpq"
+brew "libsodium"
+brew "libxml2"
+brew "libzip"
+brew "oniguruma"
+brew "openssl@3"
+brew "pkgconf"
+brew "re2c"
+brew "readline"
+brew "sqlite"
+brew "webp"
+brew "zlib"
 # Command-line interface for 1Password
 cask "1password-cli"
 # Web browser focusing on privacy
@@ -84,16 +66,10 @@ cask "brave-browser"
 # Terminal-based AI coding assistant
 cask "claude-code@latest"
 cask "font-fira-code"
-# Terminal emulator that uses platform-native UI and GPU acceleration
-cask "ghostty"
-# Java IDE by JetBrains
-cask "intellij-idea"
 # JetBrains tools manager
 cask "jetbrains-toolbox"
 # Knowledge base that works on top of a local folder of plain text Markdown files
 cask "obsidian"
-# Kubernetes and container management on the desktop
-cask "rancher"
 # Mesh VPN based on WireGuard
 cask "tailscale-app"
 
@@ -101,6 +77,7 @@ cask "tailscale-app"
 # entry, so `brew bundle dump` skips them). `brew install --cask --adopt
 # <name>` re-registers each one on this machine.
 cask "1password"
+cask "docker-desktop"
 cask "bruno"
 cask "dbeaver-community"
 cask "google-chrome"

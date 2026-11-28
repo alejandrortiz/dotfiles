@@ -28,13 +28,10 @@ export FZF_DEFAULT_OPTS="--color=$fzf_colors --reverse"
 # ------------------------------------------------------------------------------
 # Path - The higher it is, the more priority it has
 # ------------------------------------------------------------------------------
-# Rancher Desktop y Docker Desktop: van aquí y no en los bloques que cada app escribe en el
-# .zshrc/.bashrc (con la ruta del usuario fija). En Rancher: Preferences > Application >
-# Environment > PATH management = Manual, o volverá a escribirlos. Un directorio que no
-# existe (Linux) no molesta en el PATH.
+# ~/.docker/bin (Docker Desktop) va aquí y no en el bloque que la app escribe en .bash_profile
+# con la ruta del usuario fija. Un directorio que no existe (Linux) no molesta en el PATH.
 path=(
 	"$HOME/bin"
-	"$HOME/.rd/bin"
 	"$HOME/.local/bin"
 	"$DOTLY_PATH/bin"
 	"$DOTFILES_PATH/bin"
