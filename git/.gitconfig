@@ -12,6 +12,11 @@
 # ~/.gitconfig-alesquare no se versiona (su correo es un alias privado); si falta, git lo ignora.
 [includeIf "hasconfig:remote.*.url:git@gitlab.com:alesquarelab/**"]
 	path = ~/.gitconfig-alesquare
+# Namespace personal de GitLab (cortex, engram): misma identidad que el grupo. El patrón distingue mayúsculas.
+[includeIf "hasconfig:remote.*.url:git@gitlab.com:aleSquare/**"]
+	path = ~/.gitconfig-alesquare
+[includeIf "hasconfig:remote.*.url:https://gitlab.com/aleSquare/**"]
+	path = ~/.gitconfig-alesquare
 [includeIf "hasconfig:remote.*.url:https://github.com/alejandrortiz/**"]
 	path = ~/.gitconfig-personal
 [includeIf "hasconfig:remote.*.url:git@github.com:alejandrortiz/**"]

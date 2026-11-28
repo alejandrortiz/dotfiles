@@ -33,7 +33,9 @@ ya configurado, no sobre uno limpio.
    `git/.gitconfig.local.example`). Nunca un token dentro de una URL.
 3. **Ubuntu**: cierra sesión y vuelve a entrar, para usar `docker` sin sudo (grupo `docker`) y ver las apps de Flatpak
    en el menú. JetBrains Toolbox: ejecuta `jetbrains-toolbox` una vez; desde ahí se instala IntelliJ.
-4. Abre una terminal nueva.
+4. **Configuración de agentes de IA** (repo privado, necesita las claves SSH del paso 1):
+   `git clone git@gitlab.com:aleSquare/engram.git ~/.engram && ~/.engram/install.sh`
+5. Abre una terminal nueva.
 
 ## Qué va dónde
 
