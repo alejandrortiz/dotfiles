@@ -8,7 +8,7 @@ EXPORTED_PATH=$(
   IFS=":"
   echo "${path[*]}"
 )
-# Delante, como en zsh: el orden de exports.sh manda (p. ej. el docker de Rancher en ~/.rd/bin).
+# Delante, como en zsh: el orden de exports.sh manda (p. ej. ~/bin y ~/.local/bin antes que /usr/bin).
 export PATH="$EXPORTED_PATH:$PATH"
 
 themes_paths=(

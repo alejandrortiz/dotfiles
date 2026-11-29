@@ -37,7 +37,7 @@ mise) ni el propio dotly.
 | `recent_dirs` | Elige con fzf entre los directorios visitados en la sesión. |
 | `ll` / `la` | `ls -l` / `ls -la`. |
 | `o.` | Abre el directorio actual en Finder. **Solo macOS** (`open`). |
-| `c.` | Abre el directorio actual en VS Code. Necesita el comando `code` en el PATH, y en este Mac no lo está. |
+| `c.` | Abre el directorio actual en VS Code. Necesita el comando `code` en el PATH (en macOS lo pone el cask de Homebrew). |
 | `i.` | Abre el directorio actual en IntelliJ. Necesita el comando `idea`, que crea JetBrains Toolbox (*Settings → Tools → Shell scripts*). |
 
 ## Git
