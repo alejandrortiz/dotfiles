@@ -7,3 +7,5 @@
 
 - link:
     ~/.dotly: os/linux/.dotly
+    # VS Code: settings.json desde el repo (sin Settings Sync)
+    ~/.config/Code/User/settings.json: editors/code/settings.json

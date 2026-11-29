@@ -51,6 +51,7 @@ ya configurado, no sobre uno limpio.
 | `git/` | `.gitconfig` base (pública) e identidad personal por remoto |
 | `mise/` | `config.toml`: herramientas de terminal comunes y versiones fijadas; `macos.toml` solo en macOS (va a `~/.config/mise/conf.d/`). PHP no es global: cada proyecto la pide con su `mise.toml` |
 | `editors/code/extensions.txt` | extensiones de VS Code (`dot package import` las instala) |
+| `editors/code/settings.json` | ajustes de VS Code, enlazados en macOS y Linux (`conf.<so>.yaml`). Settings Sync apagado: una sola fuente |
 | `os/mac/` | Brewfile, scripts de `~/bin` y plantillas de LaunchAgents (`__HOME__` se sustituye al instalar) |
 | `os/linux/apt/packages.txt` | paquetes de Ubuntu |
 | `symlinks/` | enlaces: `conf.yaml` en todos los sistemas, `conf.<so>.yaml` por sistema |
