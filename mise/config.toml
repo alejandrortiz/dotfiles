@@ -22,6 +22,9 @@ bat = "0.26"
 hyperfine = "2.0"
 shfmt = "3.14"
 shellcheck = "0.11"
+# yamllint viene de PyPI (como ansible, vía uv). Antes era un `pip install` sobre el Python de Homebrew,
+# y se rompió al quitar ese Python.
+yamllint = "1.38"
 rtk = "1.2"
 herdr = "0.9"
 hunk = "0.25"
