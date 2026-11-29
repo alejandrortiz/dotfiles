@@ -25,3 +25,5 @@
     ~/.local/lib/icu-static/libicuuc.a: /opt/homebrew/opt/icu4c/lib/libicuuc.a
     # Poda semanal de Docker Desktop (su plist lo genera y carga restoration_scripts/30-macos-launchd.sh)
     ~/bin/docker-prune-semanal.sh: os/mac/bin/docker-prune-semanal.sh
+    # VS Code: settings.json desde el repo (sin Settings Sync)
+    ~/Library/Application Support/Code/User/settings.json: editors/code/settings.json
