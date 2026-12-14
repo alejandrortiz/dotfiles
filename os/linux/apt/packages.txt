@@ -8,6 +8,8 @@ gnupg
 httpie
 python-is-python3
 python3
+smartmontools
+sysstat
 tree
 unzip
 wget

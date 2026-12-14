@@ -1,0 +1,361 @@
+#!/usr/bin/env bash
+# doctor: busca lo que suele hacer que el equipo vaya lento o falle, en macOS y en Ubuntu.
+#   doctor          revisa el estado de ahora
+#   doctor -w 30    además vigila 30 minutos (una muestra cada 5 s) y apunta cada momento malo
+# Solo lee, no cambia nada. Sale con error si encuentra algún problema.
+# En Linux, con sudo ve también el SMART de los discos: sudo "$(command -v doctor)"
+# Lánzalo mientras el problema ocurre: en frío casi nada se ve.
+set -uo pipefail
+export LC_ALL=C
+
+usage() { echo "Uso: doctor [-w MINUTOS]" >&2; exit 2; }
+watch_min=0
+case "${1:-}" in
+  -w | --watch) [[ "${2:-}" =~ ^[1-9][0-9]*$ ]] || usage; watch_min=$2 ;;
+  -h | --help) sed -n '2,7p' "$0" | cut -c3-; exit 0 ;;
+  "") ;;
+  *) usage ;;
+esac
+
+os=$(uname -s)
+is_root=false; ((EUID == 0)) && is_root=true
+problems=()
+has() { command -v "$1" >/dev/null 2>&1; }
+section() { printf '\n\033[1m▶ %s\033[0m\n' "$1"; }
+ok() { printf '  \033[32m✓\033[0m %s\n' "$*"; }
+bad() { problems+=("$*"); printf '  \033[31m✗ %s\033[0m\n' "$*"; }
+skip() { printf '  \033[2m· %s\033[0m\n' "$*"; }
+indent() { sed 's/^/      /'; }
+gt() { awk -v a="$1" -v b="$2" 'BEGIN { exit !(a > b) }'; }
+now_ms() { local t=${EPOCHREALTIME:-$(date +%s).0}; t=${t/,/.}; echo $((${t%.*} * 1000 + 10#${t#*.} / 1000)); }
+
+# CPU ocupada durante $1 segundos → busy (y iowait, solo Linux).
+cpu_sample() {
+  if [[ $os == Darwin ]]; then
+    busy=$(top -l 2 -n 0 -s "$1" | awk '/^CPU usage/ { i = $7 } END { sub("%", "", i); printf "%d", 100 - i }')
+    iowait=""
+  else
+    local a b
+    a=$(awk '/^cpu / { print $2+$3+$4+$5+$6+$7+$8, $5, $6 }' /proc/stat); sleep "$1"
+    b=$(awk '/^cpu / { print $2+$3+$4+$5+$6+$7+$8, $5, $6 }' /proc/stat)
+    read -r busy iowait < <(awk -v a="$a" -v b="$b" 'BEGIN { split(a, x); split(b, y); t = y[1] - x[1]; if (t <= 0) t = 1
+      printf "%d %d\n", 100 * (t - (y[2] - x[2]) - (y[3] - x[3])) / t, 100 * (y[3] - x[3]) / t }')
+  fi
+}
+# Los $1 procesos que más CPU gastan ahora: PID %CPU MEMORIA NOMBRE. En Linux se mide durante 1 s
+# (el %CPU de ps es la media desde que arrancó); en macOS el de ps ya es reciente.
+top_procs() {
+  if [[ $os == Darwin ]]; then mac_procs -r "$1"
+  else
+    top -b -n 2 -d 1 -o %CPU -w 512 | awk '/^ *PID/ { b++; next }
+      b == 2 && NF { r = $6; if (r ~ /^[0-9]+$/) r = int(r / 1024) "M"; printf "%-7s %5s%% %7s  %s\n", $1, $9, r, $12 }' | head -n "$1"
+  fi
+}
+mac_procs() { # -r (por CPU) o -m (por memoria), cuántos
+  ps -Ao pid=,%cpu=,rss=,comm= "$1" | head -n "$2" | awk '{ p = $1; c = $2; m = $3; $1 = $2 = $3 = ""; sub(/^ +/, "")
+    n = split($0, a, "/"); printf "%-7s %5s%% %6dM  %s\n", p, c, m / 1024, a[n] }'
+}
+times() { (($1 == 1)) && echo "1 vez" || echo "$1 veces"; }
+load_avg() { # → load1 load5
+  if [[ $os == Darwin ]]; then sysctl -n vm.loadavg | awk '{ print $2, $3 }'; else cut -d' ' -f1,2 /proc/loadavg; fi
+}
+swap_io() { awk '/^pswp(in|out) / { s += $2 } END { print s + 0 }' /proc/vmstat; } # páginas, solo Linux
+mac_pressure() { sysctl -n kern.memorystatus_vm_pressure_level; } # 1 normal, 2 aviso, 4 crítica
+
+# ── Equipo ────────────────────────────────────────────────────────
+if [[ $os == Darwin ]]; then
+  ncpu=$(sysctl -n hw.ncpu); model=$(sysctl -n machdep.cpu.brand_string)
+  osname="macOS $(sw_vers -productVersion)"
+else
+  ncpu=$(nproc); model=$(lscpu 2>/dev/null | awk -F': *' '/^Model name/ && $2 != "-" { print $2; exit }')
+  model=${model:-$(uname -m)}
+  osname=$(. /etc/os-release 2>/dev/null && echo "$PRETTY_NAME" || uname -sr)
+fi
+printf '\033[1m%s\033[0m · %s · %s · %s CPUs\n' "$(hostname -s)" "$osname" "$model" "$ncpu"
+printf 'Encendido: %s\n' "$(uptime | sed -E 's/.*up +//; s/, +[0-9]+ users?.*//')"
+
+# ── CPU y carga ───────────────────────────────────────────────────
+section "CPU y carga"
+[[ $os == Linux ]] && sw0=$(swap_io)
+cpu_sample 2
+[[ $os == Linux ]] && swap_pages_s=$((($(swap_io) - sw0) / 2))
+read -r load1 load5 < <(load_avg)
+cpu_bad=false
+if gt "$load5" "$ncpu"; then bad "Carga media de 5 min ($load5) por encima del número de CPUs ($ncpu)"; cpu_bad=true
+else ok "Carga $load1 (5 min: $load5) con $ncpu CPUs"; fi
+if ((busy >= 90)); then bad "CPU ocupada al $busy%"; cpu_bad=true; else ok "CPU ocupada al $busy%"; fi
+if $cpu_bad; then echo "      Lo que más CPU gasta ahora:"; top_procs 5 | indent; fi
+if [[ $os == Linux ]]; then
+  if ((iowait >= 20)); then bad "La CPU pasa el $iowait% del tiempo esperando al disco"; else ok "Espera de disco: $iowait%"; fi
+  stuck=$(ps -eo stat=,comm= | awk '$1 ~ /^D/ { print $2 }' | sort | uniq -c)
+  [[ -n "$stuck" ]] && { bad "Procesos bloqueados esperando al disco o a la red (estado D)"; echo "$stuck" | indent; }
+fi
+
+# ── Memoria ───────────────────────────────────────────────────────
+section "Memoria"
+if [[ $os == Darwin ]]; then
+  level=$(mac_pressure)
+  free_pct=$(memory_pressure | awk '/free percentage/ { print $NF }')
+  swap=$(sysctl -n vm.swapusage | awk '{ print $6 " de " $3 }')
+  case $level in
+    1) ok "Presión de memoria normal ($free_pct libre, swap $swap)" ;;
+    2) bad "Presión de memoria en aviso ($free_pct libre, swap $swap): macOS empieza a comprimir y a tirar de swap" ;;
+    *) bad "Presión de memoria crítica ($free_pct libre, swap $swap)" ;;
+  esac
+  [[ $level != 1 ]] && { echo "      Lo que más memoria ocupa:"; mac_procs -m 5 | indent; }
+else
+  read -r mt ma st sf < <(awk '/^MemTotal/ { t = $2 } /^MemAvailable/ { a = $2 } /^SwapTotal/ { st = $2 } /^SwapFree/ { sf = $2 }
+    END { print t, a, st, sf }' /proc/meminfo)
+  avail_pct=$((ma * 100 / mt))
+  if ((avail_pct < 10)); then bad "Solo queda el $avail_pct% de la RAM disponible"
+    echo "      Lo que más memoria ocupa:"; ps -eo pid,rss,comm --sort=-rss | head -6 | indent
+  else ok "RAM disponible: $avail_pct% de $((mt / 1024 / 1024)) GiB"; fi
+  if ((st == 0)); then skip "Sin swap"
+  else
+    swap_pct=$(((st - sf) * 100 / st))
+    if ((swap_pages_s > 100)); then bad "El sistema está tirando de swap ahora mismo ($swap_pages_s páginas/s): falta RAM"
+    elif ((swap_pct >= 50)); then bad "Swap ocupado al $swap_pct%"
+    else ok "Swap ocupado al $swap_pct%"; fi
+  fi
+fi
+
+# ── Disco ─────────────────────────────────────────────────────────
+section "Disco"
+if [[ $os == Darwin ]]; then
+  # En APFS «/» es el sistema sellado, de solo lectura: lo que se llena es el volumen de datos.
+  df_out=$(df -Pk /System/Volumes/Data 2>/dev/null | awk 'NR > 1')
+else
+  df_out=$(df -Pk -l -x tmpfs -x devtmpfs -x squashfs -x overlay -x efivarfs 2>/dev/null | awk 'NR > 1')
+fi
+while read -r _ size _ avail pct mnt; do
+  [[ -z "${mnt:-}" ]] && continue
+  p=${pct%\%}
+  if ((p >= 90)); then bad "$mnt lleno al $pct (quedan $((avail / 1024 / 1024)) GiB)"
+  else ok "$mnt al $pct (quedan $((avail / 1024 / 1024)) GiB de $((size / 1024 / 1024)))"; fi
+done <<<"$df_out"
+
+if [[ $os == Darwin ]]; then
+  for d in $(diskutil list physical | awk '/^\/dev\// { print $1 }'); do
+    s=$(diskutil info "$d" | awk -F': *' '/SMART Status/ { print $2 }')
+    case $s in
+      Verified) ok "Salud de $d (SMART): correcta" ;;
+      "" | "Not Supported") skip "$d no informa de su salud SMART" ;;
+      *) bad "Salud de $d (SMART): $s" ;;
+    esac
+  done
+elif has smartctl && $is_root; then
+  smart_disks=$(lsblk -dno NAME,TYPE | awk '$2 == "disk" && $1 ~ /^(sd|nvme|hd)/ { print $1 }')
+  [[ -z "$smart_disks" ]] && skip "Ningún disco físico con SMART (discos virtuales o tarjetas)"
+  for d in $smart_disks; do
+    s=$(smartctl -H -A "/dev/$d" 2>&1)
+    grep -qiE 'Unavailable|Unknown USB|Please specify device type' <<<"$s" && { skip "/dev/$d no informa de su salud SMART"; continue; }
+    issues=()
+    grep -qiE 'result: *FAIL' <<<"$s" && issues+=("el propio disco dice que FALLA")
+    awk '/Reallocated_Sector_Ct|Current_Pending_Sector|Offline_Uncorrectable/ { if ($NF + 0 > 0) f = 1 } END { exit !f }' <<<"$s" \
+      && issues+=("sectores reasignados o pendientes: se está degradando")
+    awk '/UDMA_CRC_Error_Count/ { if ($NF + 0 > 0) f = 1 } END { exit !f }' <<<"$s" && issues+=("errores CRC: suele ser el cable SATA")
+    awk -F: '/^Critical Warning/ { gsub(/ /, "", $2); if ($2 != "0x00") f = 1 } END { exit !f }' <<<"$s" \
+      && issues+=("el NVMe tiene un aviso crítico activo")
+    awk -F: '/^Media and Data Integrity Errors/ { gsub(/[ ,]/, "", $2); if ($2 + 0 > 0) f = 1 } END { exit !f }' <<<"$s" \
+      && issues+=("el NVMe registra errores de integridad de datos")
+    if ((${#issues[@]})); then for i in "${issues[@]}"; do bad "/dev/$d: $i"; done
+    else ok "Salud de /dev/$d (SMART): correcta"; fi
+  done
+else
+  skip "SMART omitido: necesita sudo y el paquete smartmontools"
+fi
+
+if [[ $os == Linux ]]; then
+  if has iostat; then
+    sat=$(iostat -dx 1 2 | awk '/^Device/ { b++; for (i = 1; i <= NF; i++) if ($i == "%util") u = i; next }
+      b == 2 && NF && $u + 0 >= 90 { print $1 " (" $u "%)" }')
+    if [[ -n "$sat" ]]; then bad "Discos saturados: $(echo $sat)"; else ok "Ningún disco saturado"; fi
+  else
+    skip "Saturación de disco omitida: falta el paquete sysstat (iostat)"
+  fi
+fi
+
+# ── Temperatura ───────────────────────────────────────────────────
+section "Temperatura"
+if [[ $os == Darwin ]]; then
+  therm=$(pmset -g therm)
+  if grep -qE 'Speed_Limit *= *([0-9]|[1-9][0-9])$|warning level set' <<<"$therm"; then
+    bad "macOS está bajando la velocidad de la CPU por calor"; echo "$therm" | indent
+  else ok "Sin avisos térmicos ni bajada de velocidad"; fi
+else
+  max=0
+  for f in /sys/class/hwmon/hwmon*/temp*_input /sys/class/thermal/thermal_zone*/temp; do
+    [[ -r $f ]] || continue
+    t=$(($(cat "$f" 2>/dev/null || echo 0) / 1000)); ((t > max)) && max=$t
+  done
+  if ((max == 0)); then skip "No hay sensores de temperatura legibles"
+  elif ((max >= 85)); then bad "Temperatura máxima de $max °C: probable bajada de velocidad por calor"
+  else ok "Temperatura máxima: $max °C"; fi
+fi
+
+# ── Errores del sistema ───────────────────────────────────────────
+if [[ $os == Darwin ]]; then
+  section "Cuelgues y cierres (últimos 7 días)"
+  reports=$(find /Library/Logs/DiagnosticReports "$HOME/Library/Logs/DiagnosticReports" -maxdepth 1 -type f -mtime -7 2>/dev/null)
+  panics=$(grep -ciE '\.panic$|/(panic|Kernel)-' <<<"$reports")
+  jetsam=$(grep -ci '/JetsamEvent' <<<"$reports")
+  if ((panics)); then bad "$panics kernel panic: el Mac se ha reiniciado solo"; else ok "Ningún kernel panic"; fi
+  if ((jetsam)); then bad "macOS ha matado procesos por falta de memoria $(times "$jetsam")"; else ok "Ningún cierre forzado por falta de memoria"; fi
+  crashes=$(grep -E '\.(ips|crash)$' <<<"$reports" | grep -viE 'Jetsam|panic|/Kernel-' | xargs -I{} basename {} \
+    | sed -E 's/[-_]20[0-9]{2}-.*//' | sort | uniq -c | sort -rn | awk '$1 >= 3')
+  if [[ -n "$crashes" ]]; then bad "Programas que se han cerrado solos 3 o más veces"; echo "$crashes" | indent
+  else ok "Ningún programa se cierra solo de forma repetida"; fi
+else
+  section "Errores del kernel desde el arranque"
+  klog=""; has journalctl && klog=$(journalctl -k -b --no-pager -q 2>/dev/null)
+  [[ -z "$klog" ]] && klog=$(dmesg 2>/dev/null) # sin journal persistente (contenedores, sistemas mínimos)
+  if [[ -z "$klog" ]]; then
+    skip "Sin acceso al log del kernel (prueba con sudo)"
+  else
+    found=false
+    check_klog() { # descripción patrón
+      local hits; hits=$(grep -Ei "$2" <<<"$klog")
+      [[ -z "$hits" ]] && return
+      found=true; bad "$1 ($(times "$(wc -l <<<"$hits")"))"; tail -3 <<<"$hits" | cut -c1-160 | indent
+    }
+    check_klog "Errores de disco o de su controlador" 'I/O error|blk_update_request|ata[0-9.]+: (exception|hard resetting|failed)|nvme.*(timeout|reset)|EXT4-fs error|BTRFS (error|critical)|XFS.*(error|corrupt)'
+    check_klog "El kernel ha matado procesos por falta de memoria" 'Out of memory|oom-kill|Killed process'
+    check_klog "La tarjeta de red ha perdido el enlace" 'link is down|NIC Link is Down|carrier lost'
+    check_klog "Avisos de calor o de bajada de velocidad" 'temperature above threshold|thermal.*(critical|throttl)|clock throttled'
+    check_klog "Tareas colgadas más de 2 minutos" 'hung_task|blocked for more than'
+    check_klog "Errores de hardware (CPU o RAM)" 'Machine check|mce: \[Hardware Error\]|EDAC.*error'
+    $found || ok "Nada relevante"
+  fi
+  if has systemctl; then
+    failed_units=$(systemctl --failed --no-legend --plain 2>/dev/null | awk '{ print $1 }')
+    if [[ -n "$failed_units" ]]; then bad "Servicios caídos: $(echo $failed_units)"; else ok "Ningún servicio caído"; fi
+  fi
+fi
+
+# ── Red ───────────────────────────────────────────────────────────
+section "Red"
+# Interfaces con IPv4 → "interfaz ip prefijo"
+if [[ $os == Darwin ]]; then
+  addrs=$(ifconfig | awk '/^[a-z0-9]+:/ { i = $1; sub(":", "", i) }  # en VPN: «inet A --> B netmask M»
+      $1 == "inet" && i != "lo0" { for (k = 3; k < NF; k++) if ($k == "netmask") print i, $2, $(k + 1) }' \
+    | while read -r i ip m; do
+      m=$((16#${m#0x})) p=0; while ((m)); do p=$((p + (m & 1))); m=$((m >> 1)); done; echo "$i $ip $p"
+    done)
+  read -r gw iface < <(route -n get default 2>/dev/null | awk '/gateway:/ { g = $2 } /interface:/ { i = $2 } END { print g, i }')
+  wifi_dev=$(networksetup -listallhardwareports | awk '/Hardware Port: Wi-Fi/ { getline; print $2 }')
+else
+  addrs=$(ip -4 -o addr show | awk '$2 != "lo" { split($4, a, "/"); print $2, a[1], (a[2] == "" ? 32 : a[2]) }') # «peer» no lleva prefijo
+  read -r gw iface < <(ip route show default | awk '/default/ { print $3, $5; exit }')
+  wifi_dev=$([[ -n "${iface:-}" && -d /sys/class/net/$iface/wireless ]] && echo "$iface")
+fi
+network_of() { # ip prefijo → red/prefijo
+  local a b c d n
+  IFS=. read -r a b c d <<<"$1"
+  n=$((((a << 24) | (b << 16) | (c << 8) | d) & ((0xffffffff << (32 - $2)) & 0xffffffff)))
+  echo "$((n >> 24 & 255)).$((n >> 16 & 255)).$((n >> 8 & 255)).$((n & 255))/$2"
+}
+dups=$(while read -r i ip p; do
+  [[ "$ip" =~ ^[0-9]+(\.[0-9]+){3}$ && "$p" =~ ^[0-9]+$ ]] && echo "$(network_of "$ip" "$p") $i"
+done <<<"$addrs" \
+  | awk '{ n[$1] = n[$1] " " $2; c[$1]++ } END { for (k in c) if (c[k] > 1) print k ":" n[k] }')
+if [[ -n "$dups" ]]; then
+  while read -r d; do bad "Varias interfaces en la misma red (${d%%:*}):${d#*:}. Rutas duplicadas: fallos de conexión erráticos. Desactiva una."; done <<<"$dups"
+else ok "Ninguna red con dos interfaces a la vez"; fi
+
+if [[ -z "${iface:-}" ]]; then
+  bad "No hay ruta por defecto: sin salida a internet"
+else
+  if [[ "$iface" == "$wifi_dev" ]]; then
+    kind="Wi-Fi"; max_ms=30
+    ok "Salida por $iface (Wi-Fi), puerta de enlace $gw"
+  else
+    kind="cable"; max_ms=5
+    if [[ $os == Darwin ]]; then speed=$(ifconfig "$iface" | sed -nE 's/.*media:.*\(([0-9]+)base.*/\1/p')
+    else speed=$(cat "/sys/class/net/$iface/speed" 2>/dev/null); fi
+    if [[ "${speed:-}" =~ ^[0-9]+$ ]] && ((speed > 0 && speed < 1000)); then
+      bad "Salida por $iface (cable) negociada a $speed Mb/s: cable o puerto en mal estado (debería ir a 1000)"
+    else ok "Salida por $iface (${speed:+cable a $speed Mb/s, }puerta de enlace $gw)"; fi
+  fi
+
+  if [[ $os == Darwin ]]; then
+    read -r pk er < <(netstat -I "$iface" | awk 'NR == 2 { print $5, $6 + $8 }')
+  else
+    s=/sys/class/net/$iface/statistics
+    pk=$(cat "$s/rx_packets"); er=$(($(cat "$s/rx_errors") + $(cat "$s/tx_errors")))
+    flaps=$(($(cat "/sys/class/net/$iface/carrier_changes" 2>/dev/null || echo 0) / 2))
+    if ((flaps > 1)); then bad "$iface ha perdido el enlace $(times "$flaps") desde el arranque"; fi
+  fi
+  if ((pk > 0)) && gt "$((er * 1000))" "$pk"; then bad "$iface: $er paquetes con error de $pk (más del 0,1 %)"
+  else ok "$iface: sin errores de transmisión apreciables"; fi
+
+  if [[ -n "${gw:-}" ]]; then
+    p=$(ping -c 20 -i 0.2 -q "$gw" 2>&1)
+    loss=$(grep -oE '[0-9.]+% packet loss' <<<"$p" | cut -d% -f1)
+    avg=$(awk -F/ '/^(rtt|round-trip)/ { print $5 }' <<<"$p")
+    if [[ -z "$loss" ]]; then bad "No he podido hacer ping a la puerta de enlace ($gw)"
+    elif gt "$loss" 0; then bad "Se pierde el $loss% de los paquetes hasta la puerta de enlace"
+    elif gt "$avg" "$max_ms"; then bad "Latencia alta hasta la puerta de enlace: $avg ms (por $kind debería ser < $max_ms ms)"
+    else ok "Puerta de enlace: sin pérdidas, $avg ms de media"; fi
+  fi
+fi
+
+for h in google.com cloudflare.com; do
+  t0=$(now_ms)
+  if [[ $os == Darwin ]]; then r=$(dscacheutil -q host -a name "$h"); else r=$(getent hosts "$h"); fi
+  ms=$(($(now_ms) - t0))
+  if [[ -z "$r" ]]; then bad "DNS: no resuelve $h"
+  elif ((ms > 500)); then bad "DNS lento: $h tarda $ms ms"
+  else ok "DNS: $h en $ms ms"; fi
+done
+
+# ── Vigilancia ────────────────────────────────────────────────────
+if ((watch_min > 0)); then
+  log="${TMPDIR:-/tmp}"; log="${log%/}/doctor-$(hostname -s)-$(date +%Y%m%d-%H%M%S).csv"
+  section "Vigilando $watch_min min (Ctrl-C para parar antes)"
+  echo "      Solo se apunta lo malo. Copia en $log"
+  echo "hora,carga,cpu_pct,espera_disco_pct,memoria,motivo,proceso_top" >"$log"
+  end=$(($(date +%s) + watch_min * 60)); bad_moments=0; stop=false
+  trap 'stop=true' INT
+  while ! $stop && (($(date +%s) < end)); do
+    [[ $os == Linux ]] && sw0=$(swap_io)
+    cpu_sample 4
+    $stop && break
+    read -r load1 _ < <(load_avg)
+    why=()
+    ((busy >= 90)) && why+=(cpu)
+    gt "$load1" "$((ncpu * 2))" && why+=(carga)
+    if [[ $os == Darwin ]]; then
+      case $(mac_pressure) in 1) mem="memoria normal" ;; 2) mem="memoria en aviso" ;; *) mem="memoria crítica" ;; esac
+      [[ $mem != "memoria normal" ]] && why+=(memoria)
+    else
+      ((iowait >= 20)) && why+=(disco)
+      ma=$(awk '/^MemAvailable/ { print int($2 / 1024) }' /proc/meminfo); mem="${ma} MB libres"
+      ((ma * 1024 * 100 / mt < 10)) && why+=(memoria)
+      (($(swap_io) - sw0 > 400)) && why+=(swap)
+    fi
+    ((${#why[@]})) || continue
+    bad_moments=$((bad_moments + 1))
+    # Si solo falla la memoria, el culpable es quien más ocupa, no quien más CPU gasta.
+    if [[ " ${why[*]} " == " memoria " || " ${why[*]} " == " memoria swap " ]]; then
+      if [[ $os == Darwin ]]; then culprit=$(mac_procs -m 1); else culprit=$(ps -eo pid=,pcpu=,rss=,comm= --sort=-rss | head -1); fi
+    else culprit=$(top_procs 1); fi
+    culprit=$(awk '{ $1 = $2 = $3 = ""; sub(/^ +/, ""); print }' <<<"$culprit")
+    line="$(date +%T),$load1,$busy,${iowait:-},$mem,$(IFS=+; echo "${why[*]}"),$culprit"
+    echo "$line" >>"$log"
+    printf '  \033[31m%s\033[0m  carga %s · cpu %s%%%s · %s → %s (%s)\n' "$(date +%T)" "$load1" "$busy" \
+      "${iowait:+ · espera disco $iowait%}" "$mem" "$(IFS=+; echo "${why[*]}")" "$culprit"
+  done
+  trap - INT
+  if ((bad_moments)); then bad "$bad_moments momentos malos durante la vigilancia (detalle en $log)"
+  else ok "Ningún momento malo durante la vigilancia"; fi
+fi
+
+# ── Resumen ───────────────────────────────────────────────────────
+echo
+if ((${#problems[@]})); then
+  n=${#problems[@]}; printf '\033[31m✗ %d problema%s:\033[0m\n' "$n" "$( ((n == 1)) || echo s)"
+  printf '  - %s\n' "${problems[@]}"
+  exit 1
+fi
+if ((watch_min > 0)); then echo "✓ Nada raro."
+else echo "✓ Nada raro ahora mismo. Si el problema va y viene, lánzalo con -w 30 mientras ocurre."; fi

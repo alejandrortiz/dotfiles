@@ -8,6 +8,8 @@ Lo que añaden estos dotfiles a la terminal, en macOS y Ubuntu salvo que se indi
 |---|---|
 | `up` | Actualiza todo el equipo (ver abajo). Si un paso falla, sigue con el resto y al final dice cuál falló. |
 | `up --dry-run` | Enseña lo que haría `up`, sin ejecutar nada. |
+| `doctor` | Revisa el equipo en busca de lo que suele hacerlo ir lento o fallar (ver abajo). Solo lee; sale con error si encuentra algo. |
+| `doctor -w 30` | Además vigila 30 minutos (una muestra cada 5 s) y apunta cada momento malo con su culpable. |
 | `~/.dotfiles/bootstrap.sh` | Configura un equipo nuevo o re-aplica la configuración. Se puede repetir: paquetes, enlaces, mise, apps y engram. |
 | `check-setup` | Comprueba que el equipo quedó bien configurado: shell, herramientas de mise, agente SSH, engram y myelin, homelab y la clave de SOPS. Solo lee y no enseña secretos; de cada fallo dice cómo arreglarlo. |
 | `dot self install` | Solo la parte de dotly: enlaces de `symlinks/`, zim y `restoration_scripts/`. |
@@ -25,6 +27,20 @@ Lo que añaden estos dotfiles a la terminal, en macOS y Ubuntu salvo que se indi
 En Ubuntu pide la contraseña de sudo una vez, al principio. `mise upgrade` no salta de minor: para pasar a otra versión
 fijada, cámbiala en `mise/config.toml`. No actualiza los paquetes globales de npm, pip ni cargo (las herramientas van por
 mise) ni el propio dotly.
+
+### Qué revisa `doctor`
+
+| | macOS | Ubuntu |
+|---|---|---|
+| CPU y carga | Carga frente al número de CPUs, CPU ocupada y quién la gasta | Lo mismo, más espera de disco (iowait) y procesos bloqueados en E/S (estado D) |
+| Memoria | Presión de memoria del sistema y quién ocupa más | RAM disponible, swap ocupado y swap en uso ahora mismo |
+| Disco | Espacio del volumen de datos y salud SMART (`diskutil`) | Espacio, salud SMART (`smartctl`, con sudo) y discos saturados (`iostat`) |
+| Temperatura | Avisos térmicos y bajada de velocidad (`pmset -g therm`) | Temperatura máxima de los sensores |
+| Errores | Kernel panics, cierres por falta de memoria y programas que se cierran solos (últimos 7 días) | Log del kernel desde el arranque (disco, falta de memoria, enlace de red, calor, tareas colgadas, hardware) y servicios caídos |
+| Red | Dos interfaces en la misma red, velocidad del cable, errores, pérdidas y latencia hasta la puerta de enlace, DNS | Lo mismo, más las veces que se ha caído el enlace |
+
+Sirve sobre todo lanzado **mientras** el problema ocurre; si va y viene, `doctor -w 30` deja el detalle en un CSV.
+En Linux, sin sudo se salta el SMART: `sudo "$(command -v doctor)"` (sudo no ve el PATH de los dotfiles).
 
 ## Navegación
 
