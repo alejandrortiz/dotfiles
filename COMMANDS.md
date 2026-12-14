@@ -9,6 +9,7 @@ Lo que añaden estos dotfiles a la terminal, en macOS y Ubuntu salvo que se indi
 | `up` | Actualiza todo el equipo (ver abajo). Si un paso falla, sigue con el resto y al final dice cuál falló. |
 | `up --dry-run` | Enseña lo que haría `up`, sin ejecutar nada. |
 | `~/.dotfiles/bootstrap.sh` | Configura un equipo nuevo o re-aplica la configuración. Se puede repetir: paquetes, enlaces, mise, apps y engram. |
+| `check-setup` | Comprueba que el equipo quedó bien configurado: shell, herramientas de mise, agente SSH, engram y myelin, homelab y la clave de SOPS. Solo lee y no enseña secretos; de cada fallo dice cómo arreglarlo. |
 | `dot self install` | Solo la parte de dotly: enlaces de `symlinks/`, zim y `restoration_scripts/`. |
 | `dot package import` | Instala lo de `os/*/` (Brewfile o `packages.txt`) y las extensiones de `editors/code/extensions.txt`. |
 | `~/.engram/install.sh` | Re-aplica la configuración de agentes de IA. `--diff` enseña cambios hechos fuera del repo; `--force` los descarta. |

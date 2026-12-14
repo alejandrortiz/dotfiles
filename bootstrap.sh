@@ -61,3 +61,7 @@ if [[ "$(ps -o comm= -p "$PPID" 2>/dev/null)" != *zsh ]]; then
   echo "AVISO: esta terminal sigue en $(ps -o comm= -p "$PPID" 2>/dev/null || echo 'otra shell'). Abre una terminal nueva o ejecuta: exec zsh" >&2
   echo "       Si las terminales nuevas siguen sin abrir zsh, cierra sesión y vuelve a entrar." >&2
 fi
+
+# Comprobarlo aquí daría falsos fallos: este proceso no tiene en el PATH lo que se acaba de instalar (mise y sus
+# herramientas). Se hace desde una terminal nueva, que ya carga la configuración.
+echo "Siguiente: abre una terminal nueva y ejecuta check-setup (dice qué falta y cómo arreglarlo)."

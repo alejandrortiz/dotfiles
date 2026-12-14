@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# check-setup: comprueba que el equipo quedó configurado (tras bootstrap.sh o en cualquier momento).
+#   check-setup     revisa y dice qué falta y cómo arreglarlo
+# Solo lee, no cambia nada, y no enseña ningún secreto (de las claves solo dice si existen y funcionan).
+# Sale con error si algo falla. Lo opcional (repos privados, secretos) se marca como pendiente, no como fallo.
+# shellcheck disable=SC2088 # los ~ de los mensajes son texto para leer, no rutas que expandir
+set -uo pipefail
+
+case "${1:-}" in
+  -h | --help) sed -n '2,5p' "$0" | cut -c3-; exit 0 ;;
+  "") ;;
+  *) echo "Uso: check-setup" >&2; exit 2 ;;
+esac
+
+failed=0
+has() { command -v "$1" >/dev/null 2>&1; }
+section() { printf '\n\033[1m▶ %s\033[0m\n' "$1"; }
+ok() { printf '  \033[32m✓\033[0m %s\n' "$1"; }
+bad() { # mensaje [cómo arreglarlo]
+  printf '  \033[31m✗\033[0m %s\n' "$1"; [[ -n "${2:-}" ]] && printf '      → %s\n' "$2"
+  failed=$((failed + 1))
+}
+todo() { printf '  \033[33m•\033[0m %s\n' "$1"; [[ -n "${2:-}" ]] && printf '      → %s\n' "$2"; }
+
+# ── Shell ─────────────────────────────────────────────────────────
+section "Shell"
+if [[ "$(uname -s)" == Darwin ]]; then
+  login_shell=$(dscl . -read "/Users/$USER" UserShell 2>/dev/null | awk '{ print $2 }')
+else
+  login_shell=$(getent passwd "$USER" | cut -d: -f7)
+fi
+if [[ "$login_shell" == */zsh ]]; then ok "Tu usuario abre zsh ($login_shell)"
+else bad "Tu usuario abre ${login_shell:-?}, no zsh" 'chsh -s "$(command -v zsh)" y cierra sesión'; fi
+# La shell de ESTA terminal puede no ser la de tu usuario: chsh no cambia las sesiones ya abiertas.
+term_shell=$(ps -o comm= -p "$PPID" 2>/dev/null | sed 's/^-//')
+if [[ "$term_shell" == *zsh ]]; then ok "Esta terminal usa zsh"
+elif [[ -n "$term_shell" ]]; then
+  bad "Esta terminal usa $term_shell: no carga el tema ni la configuración de zsh" \
+    "abre una terminal nueva o ejecuta: exec zsh (si sigue igual, cierra sesión y vuelve a entrar)"
+fi
+
+# ── Herramientas (mise) ───────────────────────────────────────────
+section "Herramientas de mise/config.toml"
+if ! has mise; then
+  bad "mise no está en el PATH" "repite ~/.dotfiles/bootstrap.sh (restoration_scripts/10-mise.sh lo instala)"
+else
+  missing=$(mise ls --missing --global 2>/dev/null | awk '{ print $1 }' | sort -u | tr '\n' ' ')
+  if [[ -z "$missing" ]]; then ok "Todas instaladas"
+  else bad "Sin instalar: $missing" "mise install --yes (si da 403 o rate limit, espera una hora o exporta GITHUB_TOKEN)"; fi
+  # Instaladas pero invisibles: pasa si la shell no activa mise (ver la sección anterior).
+  for t in sops age-keygen uv jq; do
+    has "$t" || bad "$t no se encuentra en esta terminal aunque mise lo tenga" "abre una terminal nueva; si sigue, mise reshim"
+  done
+fi
+for t in git zsh claude; do has "$t" || bad "Falta $t" "repite ~/.dotfiles/bootstrap.sh"; done
+
+# ── SSH y GitLab ──────────────────────────────────────────────────
+section "SSH"
+if [[ -S "${SSH_AUTH_SOCK:-}" ]] && ssh-add -l >/dev/null 2>&1; then
+  ok "El agente tiene claves cargadas"
+  if ssh -o BatchMode=yes -o ConnectTimeout=10 -T git@gitlab.com 2>&1 | grep -q Welcome; then ok "Acceso a gitlab.com"
+  else bad "El agente tiene claves pero gitlab.com las rechaza" "ssh -vT git@gitlab.com 2>&1 | grep -iE 'offering|denied'"; fi
+else
+  bad "El agente SSH no responde o no tiene claves" \
+    "Bitwarden desbloqueado y Settings → Enable SSH agent; luego una terminal nueva (ssh-add -l debe listarlas)"
+fi
+
+# ── Repos privados ────────────────────────────────────────────────
+section "Repos privados (engram, myelin)"
+if [[ -d "$HOME/.engram/.git" ]]; then
+  ok "engram clonado"
+  grep -q '\.engram/AGENTS\.md' "$HOME/.claude/CLAUDE.md" 2>/dev/null && ok "Claude Code carga las instrucciones de engram" ||
+    bad "~/.claude/CLAUDE.md no carga engram" "~/.engram/install.sh"
+else todo "engram sin clonar" "con el SSH funcionando, repite ~/.dotfiles/bootstrap.sh"; fi
+if [[ -d "$HOME/.myelin/.git" ]]; then
+  ok "myelin clonado"
+  [[ -e "$HOME/.gitconfig-alesquare" ]] || bad "Falta ~/.gitconfig-alesquare (lo enlaza myelin)" "repite ~/.dotfiles/bootstrap.sh"
+else todo "myelin sin clonar" "con el SSH funcionando, repite ~/.dotfiles/bootstrap.sh"; fi
+
+# ── Homelab ───────────────────────────────────────────────────────
+section "Homelab (~/Code/homelab)"
+hl="$HOME/Code/homelab"
+if [[ ! -d "$hl/gitlab/.git" ]]; then
+  todo "Sin clonar" "git clone git@gitlab.com:alesquarelab/gitlab.git $hl/gitlab && make -C $hl/gitlab setup"
+else
+  repos=$(find "$hl" -maxdepth 3 -name .git -type d 2>/dev/null | wc -l | tr -d ' ')
+  ok "$repos repos clonados"
+  # La identidad sale del remoto (includeIf en git/.gitconfig), no de la carpeta: se mira en un repo real.
+  origin=$(git -C "$hl/gitlab" config --show-origin --get user.email 2>/dev/null | cut -f1)
+  if [[ "$origin" == *gitconfig-alesquare* ]]; then ok "Los commits salen con la identidad del homelab"
+  else bad "Los commits del homelab NO usan ~/.gitconfig-alesquare (${origin:-sin user.email})" "revisa myelin y git/.gitconfig"; fi
+  grep -q autoMemoryDirectory "$hl/.claude/settings.local.json" 2>/dev/null && ok "La memoria de Claude apunta a engram" ||
+    bad "La memoria de Claude no apunta a engram" "~/.engram/install.sh (después de clonar el homelab)"
+fi
+
+# ── Secretos ──────────────────────────────────────────────────────
+section "Secretos"
+key="$HOME/age-key.txt"
+if [[ ! -f "$key" ]]; then
+  todo "Falta ~/age-key.txt" "README.md, «Después, a mano»: bw get notes \"age-key (SOPS)\" > ~/age-key.txt && chmod 600 ~/age-key.txt"
+else
+  perms=$(stat -c %a "$key" 2>/dev/null || stat -f %Lp "$key")
+  [[ "$perms" == 600 ]] && ok "~/age-key.txt con permisos 600" || bad "~/age-key.txt tiene permisos $perms" "chmod 600 ~/age-key.txt"
+  if has age-keygen && age-keygen -y "$key" >/dev/null 2>&1; then
+    ok "La clave age se lee bien"
+    # Cualquier secreto del homelab vale para probar: se descifra a /dev/null, nunca se enseña.
+    enc=$(find "$hl" -maxdepth 4 -name secrets.enc.yaml -path '*/secrets/*' 2>/dev/null | head -1)
+    if [[ -n "$enc" ]] && has sops; then
+      if SOPS_AGE_KEY_FILE="$key" sops -d "$enc" >/dev/null 2>&1; then ok "sops descifra los secretos del homelab"
+      else bad "sops no descifra ${enc#"$hl"/}" "¿es la clave correcta? compara age-keygen -y ~/age-key.txt con el .sops.yaml del repo"; fi
+    fi
+  else
+    bad "~/age-key.txt no es una clave age válida" "vuelve a copiarla de Bitwarden: suele ser un salto de línea o espacio de más"
+  fi
+fi
+
+echo
+if ((failed)); then printf '\033[31m%d problema(s).\033[0m\n' "$failed"; exit 1; fi
+printf '\033[32mTodo bien.\033[0m Lo marcado con • es opcional o va a mano.\n'
