@@ -53,3 +53,11 @@ if grep -qx "$zsh_path" /etc/shells; then
 else
   echo "AVISO: $zsh_path no está en /etc/shells; añádelo y ejecuta: chsh -s $zsh_path" >&2
 fi
+
+# chsh no cambia la shell de la terminal que lanzó este script ni de las que ya están abiertas (este
+# script es un proceso hijo). Si se lanzó desde otra shell, avisar: si no, se sigue en bash sin el tema
+# ni nada de .zshrc, y parece que el bootstrap no funcionó (visto en Ubuntu, 14-dic-2026).
+if [[ "$(ps -o comm= -p "$PPID" 2>/dev/null)" != *zsh ]]; then
+  echo "AVISO: esta terminal sigue en $(ps -o comm= -p "$PPID" 2>/dev/null || echo 'otra shell'). Abre una terminal nueva o ejecuta: exec zsh" >&2
+  echo "       Si las terminales nuevas siguen sin abrir zsh, cierra sesión y vuelve a entrar." >&2
+fi

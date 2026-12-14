@@ -50,3 +50,9 @@ if [ -n "$(ls -A "$DOTFILES_PATH/shell/bash/completions/")" ]; then
   done
 fi
 [ -f "$HOME/.cargo/env" ] && . "$HOME/.cargo/env"
+
+# Gestor de versiones de herramientas (Java, Maven, PHP...). Sustituye a SDKMAN el 2026-09-28.
+# Aquí y no en .bash_profile: las terminales de Ubuntu abren bash interactiva NO login, que solo lee
+# .bashrc; sin esto, una sesión que seguía en bash tras el bootstrap no tenía sops, uv ni age-keygen.
+# .bash_profile carga este fichero, así que las shells login también lo reciben (una sola vez).
+command -v mise >/dev/null && eval "$(mise activate bash)"
