@@ -41,7 +41,7 @@ ya configurado, no sobre uno limpio.
      memoria apunte a engram.
    - [myelin](https://gitlab.com/aleSquare/myelin), configuración personal (`~/.ssh/config`, `~/.gitconfig-alesquare`):
      `restoration_scripts/60-myelin.sh` lo clona (o lo actualiza) y enlaza sus ficheros.
-5. Abre una terminal nueva.
+5. Abre una terminal nueva y ejecuta `check-setup`: comprueba todo lo anterior y, de lo que falle, dice cómo arreglarlo.
 
 ## Qué va dónde
 
