@@ -2,6 +2,8 @@
 # up: actualiza todo lo del equipo, en macOS y en Ubuntu.
 #   up            actualiza
 #   up --dry-run  solo enseña qué ejecutaría
+# Primero trae lo nuevo de los dotfiles (si ~/.dotfiles está en main) y, solo si llegan commits,
+# vuelve a lanzarse con la versión nueva y aplica bootstrap.sh, que se puede repetir.
 # Cada paso va por separado: si uno falla, se avisa, siguen los demás y al final sale con error.
 set -uo pipefail
 
@@ -21,6 +23,39 @@ step() { # título comando...
   "$@" || { failed+=("$title"); printf '\033[31m✗ %s ha fallado\033[0m\n' "$title"; }
 }
 
+# ── Dotfiles: traer lo nuevo del repo y aplicarlo ────────────────
+dotfiles="${DOTFILES_PATH:-$HOME/.dotfiles}"
+if [[ -z "${UP_DOTFILES_APPLY:-}" && -d "$dotfiles/.git" ]]; then
+  printf '\n\033[1m▶ %s\033[0m\n' "Dotfiles: traer cambios"
+  branch="$(git -C "$dotfiles" symbolic-ref --short -q HEAD || true)"
+  if $dry; then
+    echo "  git -C $dotfiles pull --ff-only (solo en main); si llegan commits, bootstrap.sh"
+  elif [[ "$branch" != main ]]; then
+    echo "  Se salta: $dotfiles está en ${branch:-un commit suelto}, no en main."
+  else
+    # Sin exigir árbol limpio: las apps escriben en ficheros enlazados (VS Code, Herdr, rc de la shell). git pull solo
+    # falla si lo que llega toca un fichero modificado, y entonces se avisa y sigue.
+    before="$(git -C "$dotfiles" rev-parse HEAD)"
+    if git -C "$dotfiles" pull --ff-only -q; then
+      if [[ "$(git -C "$dotfiles" rev-parse HEAD)" != "$before" ]]; then
+        git -C "$dotfiles" log --oneline "$before..HEAD" | sed 's/^/  /'
+        # Con el up nuevo: el que está corriendo es el de antes del pull.
+        UP_DOTFILES_APPLY=1 exec "$dotfiles/bin/up" "$@"
+      fi
+      echo "  Al día."
+    else
+      failed+=("Dotfiles: traer cambios")
+      printf '\033[31m✗ git pull --ff-only ha fallado: ¿sin red, main local y remoto separados, o lo que llega toca un fichero que has cambiado? (git -C %s status)\033[0m\n' "$dotfiles"
+    fi
+  fi
+fi
+if [[ "${UP_DOTFILES_APPLY:-}" == 1 ]]; then
+  # UP_DOTFILES_APPLY=2: que nada de lo que lance bootstrap.sh vuelva a entrar aquí.
+  UP_DOTFILES_APPLY=2 step "Dotfiles: aplicar lo nuevo (bootstrap.sh)" "$dotfiles/bootstrap.sh"
+  [[ " ${failed[*]} " == *"bootstrap.sh"* ]] &&
+    echo "  El próximo up ya no verá commits nuevos: cuando lo arregles, repite ~/.dotfiles/bootstrap.sh"
+fi
+
 # ── Sistema y aplicaciones ─────────────────────────────────────────
 if [[ "$(uname -s)" == Darwin ]]; then
   step "Homebrew: índice" brew update
@@ -34,6 +69,8 @@ elif has apt-get; then
   step "apt: limpieza" sudo apt-get autoremove -y
   has snap && step "Snap" sudo snap refresh # Bitwarden y bw
   has flatpak && step "Flatpak" sudo flatpak update -y --noninteractive # DBeaver, Bruno, Obsidian
+  github_debs="${DOTFILES_PATH:-$HOME/.dotfiles}/os/linux/github-debs.sh"
+  [[ -x "$github_debs" ]] && step "GitHub (.deb sin repositorio apt)" "$github_debs" # LightCraft, PhotoCraft
   # En Linux, Claude Code viene de su instalador, que también se actualiza solo; esto no espera a que lo haga.
   [[ "$(command -v claude)" == "$HOME/.local/bin/claude" ]] && step "Claude Code" claude update
 fi

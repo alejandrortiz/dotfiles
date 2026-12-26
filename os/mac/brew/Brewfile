@@ -72,8 +72,12 @@ cask "claude-code@latest"
 cask "font-fira-code"
 # JetBrains tools manager
 cask "jetbrains-toolbox"
+# Photo library and RAW developer (ArtCraft suite; in Ubuntu: os/linux/apt/github-debs.txt)
+cask "lightcraft"
 # Knowledge base that works on top of a local folder of plain text Markdown files
 cask "obsidian"
+# Layered image editor (ArtCraft suite; in Ubuntu: os/linux/apt/github-debs.txt)
+cask "photocraft"
 # Mesh VPN based on WireGuard
 cask "tailscale-app"
 
