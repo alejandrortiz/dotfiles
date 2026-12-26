@@ -34,6 +34,8 @@ elif has apt-get; then
   step "apt: limpieza" sudo apt-get autoremove -y
   has snap && step "Snap" sudo snap refresh # Bitwarden y bw
   has flatpak && step "Flatpak" sudo flatpak update -y --noninteractive # DBeaver, Bruno, Obsidian
+  github_debs="${DOTFILES_PATH:-$HOME/.dotfiles}/os/linux/github-debs.sh"
+  [[ -x "$github_debs" ]] && step "GitHub (.deb sin repositorio apt)" "$github_debs" # LightCraft, PhotoCraft
   # En Linux, Claude Code viene de su instalador, que también se actualiza solo; esto no espera a que lo haga.
   [[ "$(command -v claude)" == "$HOME/.local/bin/claude" ]] && step "Claude Code" claude update
 fi

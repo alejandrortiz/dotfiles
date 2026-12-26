@@ -1,0 +1,5 @@
+# Apps de Ubuntu sin repositorio apt: el .deb de la última versión estable de su release de GitHub.
+# Las instala restoration_scripts/40-ubuntu-apps.sh y las actualiza `up` (las dos con os/linux/github-debs.sh).
+# repo_de_github  paquete_dpkg
+storytold/lightcraft lightcraft
+storytold/photocraft photocraft

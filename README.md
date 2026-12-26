@@ -16,7 +16,8 @@ git clone https://github.com/alejandrortiz/dotfiles.git ~/.dotfiles && ~/.dotfil
 2. `dot self install`: enlaces (`symlinks/`), zsh como shell, zim y los scripts de `restoration_scripts/`
    (instala mise y las herramientas de `mise/config.toml`, crea `~/.gitconfig.local`, carga los LaunchAgents en macOS
    y, en Ubuntu, las aplicaciones de escritorio: Brave, VS Code y Docker Engine por sus repositorios apt oficiales;
-   DBeaver, Bruno y Obsidian por Flatpak; JetBrains Toolbox y Claude Code con sus instaladores oficiales).
+   DBeaver, Bruno y Obsidian por Flatpak; JetBrains Toolbox y Claude Code con sus instaladores oficiales; LightCraft y
+   PhotoCraft con el `.deb` de su release de GitHub, ver `os/linux/apt/github-debs.txt`).
 3. `dot package import`.
 
 Probado en Ubuntu 24.04 (contenedor, usuario con sudo, dos pasadas seguidas). En macOS se ha aplicado sobre un equipo
@@ -54,5 +55,6 @@ ya configurado, no sobre uno limpio.
 | `editors/code/settings.json` | ajustes de VS Code, enlazados en macOS y Linux (`conf.<so>.yaml`). Settings Sync apagado: una sola fuente |
 | `os/mac/` | Brewfile, scripts de `~/bin` y plantillas de LaunchAgents (`__HOME__` se sustituye al instalar) |
 | `os/linux/apt/packages.txt` | paquetes de Ubuntu |
+| `os/linux/apt/github-debs.txt` | apps de Ubuntu sin repositorio apt: `os/linux/github-debs.sh` las instala y `up` las actualiza desde la última release estable de GitHub |
 | `symlinks/` | enlaces: `conf.yaml` en todos los sistemas, `conf.<so>.yaml` por sistema |
 | `restoration_scripts/` | lo que no es un enlace; dotly los ejecuta al final de `dot self install` |

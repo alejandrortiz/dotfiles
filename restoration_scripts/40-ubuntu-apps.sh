@@ -73,7 +73,12 @@ install_claude_code() {
   curl -fsSL https://claude.ai/install.sh | bash
 }
 
-for app in brave vscode docker flatpaks bitwarden jetbrains_toolbox claude_code; do
+# LightCraft, PhotoCraft…: sin repositorio apt; el mismo script las actualiza desde `up`.
+install_github_debs() {
+  "${DOTFILES_PATH:-$HOME/.dotfiles}/os/linux/github-debs.sh"
+}
+
+for app in brave vscode docker flatpaks bitwarden jetbrains_toolbox claude_code github_debs; do
   bash -euo pipefail -c "$(declare -f ubuntu_repo "install_$app"); install_$app" ||
     echo "AVISO: no se pudo instalar $app; el resto sigue. Reintenta con ~/.dotfiles/bootstrap.sh" >&2
 done
