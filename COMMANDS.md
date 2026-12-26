@@ -20,9 +20,14 @@ Lo que añaden estos dotfiles a la terminal, en macOS y Ubuntu salvo que se indi
 
 | | macOS | Ubuntu |
 |---|---|---|
+| Dotfiles | Si `~/.dotfiles` está en `main` y sin cambios: `git pull --ff-only` y, solo si llegan commits, `up` se relanza con la versión nueva y aplica `bootstrap.sh` (enlaces, paquetes y apps nuevas). En otra rama o con cambios sin guardar, avisa y se lo salta | Lo mismo |
 | Sistema y apps | `brew update` + `brew upgrade` (incluye mise, Claude Code, LightCraft y PhotoCraft) + `mas upgrade` (App Store) + `brew cleanup` | `apt-get update` + `upgrade -y` (incluye Brave, VS Code y Docker) + `autoremove -y`, `snap refresh` (Bitwarden), `flatpak update` (DBeaver, Bruno, Obsidian), `os/linux/github-debs.sh` (LightCraft y PhotoCraft desde sus releases de GitHub), `claude update` |
 | Herramientas de terminal | `mise upgrade` (dentro de las versiones fijadas en `mise/config.toml`) y `mise prune` (borra versiones que ya no pide ninguna configuración) | Lo mismo, más `mise self-update` |
 | Editor y shell | Extensiones de VS Code y zim (`zimfw upgrade` + `update`) | Lo mismo |
+
+Si `bootstrap.sh` falla a medias, el siguiente `up` ya no verá commits nuevos: arréglalo y repite `~/.dotfiles/bootstrap.sh`.
+Los enlaces se crean con `force`: si en un equipo había un fichero de verdad donde va un enlace (p. ej. la configuración de
+Herdr), se sustituye por el del repo; guarda antes lo que quieras conservar.
 
 En Ubuntu pide la contraseña de sudo una vez, al principio. `mise upgrade` no salta de minor: para pasar a otra versión
 fijada, cámbiala en `mise/config.toml`. No actualiza los paquetes globales de npm, pip ni cargo (las herramientas van por

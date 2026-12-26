@@ -47,8 +47,16 @@ fi
 "$DOTLY_PATH/bin/dot" package import
 
 # dotly hace `sudo chsh -s zsh` sin usuario, así que se la cambia a root y no a ti (visto en Ubuntu).
+# Solo si la shell de inicio aún no es zsh: repetido (p. ej. desde `up`) no debe pedir la contraseña cada vez.
 zsh_path="$(command -v zsh)"
-if grep -qx "$zsh_path" /etc/shells; then
+if [[ "$(uname -s)" == Darwin ]]; then
+  login_shell="$(dscl . -read "/Users/$(id -un)" UserShell | awk '{print $2}')"
+else
+  login_shell="$(getent passwd "$(id -un)" | cut -d: -f7)"
+fi
+if [[ "$login_shell" == */zsh ]]; then
+  : # ya es zsh (el del sistema o el de brew): nada que hacer
+elif grep -qx "$zsh_path" /etc/shells; then
   sudo chsh -s "$zsh_path" "$(id -un)"
 else
   echo "AVISO: $zsh_path no está en /etc/shells; añádelo y ejecuta: chsh -s $zsh_path" >&2
@@ -57,6 +65,8 @@ fi
 # chsh no cambia la shell de la terminal que lanzó este script ni de las que ya están abiertas (este
 # script es un proceso hijo). Si se lanzó desde otra shell, avisar: si no, se sigue en bash sin el tema
 # ni nada de .zshrc, y parece que el bootstrap no funcionó (visto en Ubuntu, 14-dic-2026).
+# Desde `up` (UP_DOTFILES_APPLY) estos avisos no aplican: quien lo lanza es up, no la terminal.
+[[ -n "${UP_DOTFILES_APPLY:-}" ]] && exit 0
 if [[ "$(ps -o comm= -p "$PPID" 2>/dev/null)" != *zsh ]]; then
   echo "AVISO: esta terminal sigue en $(ps -o comm= -p "$PPID" 2>/dev/null || echo 'otra shell'). Abre una terminal nueva o ejecuta: exec zsh" >&2
   echo "       Si las terminales nuevas siguen sin abrir zsh, cierra sesión y vuelve a entrar." >&2
