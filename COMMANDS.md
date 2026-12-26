@@ -20,7 +20,7 @@ Lo que añaden estos dotfiles a la terminal, en macOS y Ubuntu salvo que se indi
 
 | | macOS | Ubuntu |
 |---|---|---|
-| Dotfiles | Si `~/.dotfiles` está en `main` y sin cambios: `git pull --ff-only` y, solo si llegan commits, `up` se relanza con la versión nueva y aplica `bootstrap.sh` (enlaces, paquetes y apps nuevas). En otra rama o con cambios sin guardar, avisa y se lo salta | Lo mismo |
+| Dotfiles | Si `~/.dotfiles` está en `main`: `git pull --ff-only` y, solo si llegan commits, `up` se relanza con la versión nueva y aplica `bootstrap.sh` (enlaces, paquetes y apps nuevas). En otra rama se lo salta; si lo que llega toca un fichero que has cambiado, avisa y sigue con el resto | Lo mismo |
 | Sistema y apps | `brew update` + `brew upgrade` (incluye mise, Claude Code, LightCraft y PhotoCraft) + `mas upgrade` (App Store) + `brew cleanup` | `apt-get update` + `upgrade -y` (incluye Brave, VS Code y Docker) + `autoremove -y`, `snap refresh` (Bitwarden), `flatpak update` (DBeaver, Bruno, Obsidian), `os/linux/github-debs.sh` (LightCraft y PhotoCraft desde sus releases de GitHub), `claude update` |
 | Herramientas de terminal | `mise upgrade` (dentro de las versiones fijadas en `mise/config.toml`) y `mise prune` (borra versiones que ya no pide ninguna configuración) | Lo mismo, más `mise self-update` |
 | Editor y shell | Extensiones de VS Code y zim (`zimfw upgrade` + `update`) | Lo mismo |

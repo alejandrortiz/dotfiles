@@ -2,7 +2,7 @@
 # up: actualiza todo lo del equipo, en macOS y en Ubuntu.
 #   up            actualiza
 #   up --dry-run  solo enseña qué ejecutaría
-# Primero trae lo nuevo de los dotfiles (si ~/.dotfiles está en main y sin cambios) y, solo si llegan commits,
+# Primero trae lo nuevo de los dotfiles (si ~/.dotfiles está en main) y, solo si llegan commits,
 # vuelve a lanzarse con la versión nueva y aplica bootstrap.sh, que se puede repetir.
 # Cada paso va por separado: si uno falla, se avisa, siguen los demás y al final sale con error.
 set -uo pipefail
@@ -29,12 +29,12 @@ if [[ -z "${UP_DOTFILES_APPLY:-}" && -d "$dotfiles/.git" ]]; then
   printf '\n\033[1m▶ %s\033[0m\n' "Dotfiles: traer cambios"
   branch="$(git -C "$dotfiles" symbolic-ref --short -q HEAD || true)"
   if $dry; then
-    echo "  git -C $dotfiles pull --ff-only (solo en main y sin cambios); si llegan commits, bootstrap.sh"
+    echo "  git -C $dotfiles pull --ff-only (solo en main); si llegan commits, bootstrap.sh"
   elif [[ "$branch" != main ]]; then
     echo "  Se salta: $dotfiles está en ${branch:-un commit suelto}, no en main."
-  elif [[ -n "$(git -C "$dotfiles" status --porcelain --untracked-files=no)" ]]; then
-    echo "  Se salta: $dotfiles tiene cambios sin guardar (git -C $dotfiles status)."
   else
+    # Sin exigir árbol limpio: las apps escriben en ficheros enlazados (VS Code, Herdr, rc de la shell). git pull solo
+    # falla si lo que llega toca un fichero modificado, y entonces se avisa y sigue.
     before="$(git -C "$dotfiles" rev-parse HEAD)"
     if git -C "$dotfiles" pull --ff-only -q; then
       if [[ "$(git -C "$dotfiles" rev-parse HEAD)" != "$before" ]]; then
@@ -45,7 +45,7 @@ if [[ -z "${UP_DOTFILES_APPLY:-}" && -d "$dotfiles/.git" ]]; then
       echo "  Al día."
     else
       failed+=("Dotfiles: traer cambios")
-      printf '\033[31m✗ git pull --ff-only ha fallado (¿sin red, o main local y remoto se han separado?)\033[0m\n'
+      printf '\033[31m✗ git pull --ff-only ha fallado: ¿sin red, main local y remoto separados, o lo que llega toca un fichero que has cambiado? (git -C %s status)\033[0m\n' "$dotfiles"
     fi
   fi
 fi
