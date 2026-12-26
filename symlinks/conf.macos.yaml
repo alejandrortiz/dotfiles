@@ -27,3 +27,9 @@
     ~/bin/docker-prune-semanal.sh: os/mac/bin/docker-prune-semanal.sh
     # VS Code: settings.json desde el repo (sin Settings Sync)
     ~/Library/Application Support/Code/User/settings.json: editors/code/settings.json
+    # Herdr.app (solo macOS): ajustes, atajos y temas propios; el resto de ~/.config/herdr-app es de la app
+    ~/.config/herdr-app/settings.json: herdr/app/settings.json
+    ~/.config/herdr-app/keys.json: herdr/app/keys.json
+    ~/.config/herdr-app/themes/github-light.json: herdr/app/themes/github-light.json
+    ~/.config/herdr-app/themes/github-dark.json: herdr/app/themes/github-dark.json
+    ~/.config/herdr-app/themes/github-dark-classic.json: herdr/app/themes/github-dark-classic.json

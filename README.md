@@ -41,7 +41,11 @@ ya configurado, no sobre uno limpio.
      memoria apunte a engram.
    - [myelin](https://gitlab.com/aleSquare/myelin), configuración personal (`~/.ssh/config`, `~/.gitconfig-alesquare`):
      `restoration_scripts/60-myelin.sh` lo clona (o lo actualiza) y enlaza sus ficheros.
-5. Abre una terminal nueva y ejecuta `check-setup`: comprueba todo lo anterior y, de lo que falle, dice cómo arreglarlo.
+5. **Herdr.app (macOS)**: instálala a mano, no tiene instalador documentado (ella misma instala Herdr Core). Sus
+   ajustes, atajos y temas ya están enlazados desde `herdr/app/`. Para el hook de Claude Code, `herdr integration install
+   claude` y luego pasa sus entradas a `~/.engram/claude/settings.local.json` y repite `~/.engram/install.sh`
+   (ver el README de engram): si no, engram lo ve como un cambio hecho fuera del repo.
+6. Abre una terminal nueva y ejecuta `check-setup`: comprueba todo lo anterior y, de lo que falle, dice cómo arreglarlo.
 
 ## Qué va dónde
 
@@ -52,6 +56,8 @@ ya configurado, no sobre uno limpio.
 | `mise/` | `config.toml`: herramientas de terminal comunes y versiones fijadas; `macos.toml` solo en macOS (va a `~/.config/mise/conf.d/`). PHP no es global: cada proyecto la pide con su `mise.toml` |
 | `editors/code/extensions.txt` | extensiones de VS Code (`dot package import` las instala) |
 | `editors/code/settings.json` | ajustes de VS Code, enlazados en macOS y Linux (`conf.<so>.yaml`). Settings Sync apagado: una sola fuente |
+| `herdr/config.toml` | Herdr de terminal (`herdr`, lo instala mise), macOS y Linux |
+| `herdr/app/` | Herdr.app, solo macOS: `settings.json`, `keys.json` (atajos `cmd-`) y los temas propios. Mods, layouts y estado son de la app y no se versionan |
 | `os/mac/` | Brewfile, scripts de `~/bin` y plantillas de LaunchAgents (`__HOME__` se sustituye al instalar) |
 | `os/linux/apt/packages.txt` | paquetes de Ubuntu |
 | `symlinks/` | enlaces: `conf.yaml` en todos los sistemas, `conf.<so>.yaml` por sistema |
