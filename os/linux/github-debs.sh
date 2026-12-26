@@ -37,6 +37,16 @@ update_deb() { # repo paquete clave
   if ! gpg --dearmor <"$key" >"$tmp/key.gpg" || ! gpgv --keyring "$tmp/key.gpg" "$tmp/$file.asc" "$tmp/$file" 2>/dev/null; then
     echo "$pkg: la firma de $file no cuadra con $key; no se instala" >&2; return 1
   fi
+  # La firma dice quién lo hizo, no qué es: el paquete y la versión de dentro (firmados) deben ser los esperados
+  # y más nuevos que lo instalado, para que no cuele otro paquete firmado ni una versión vieja.
+  local deb_pkg deb_ver
+  deb_pkg=$(dpkg-deb -f "$tmp/$file" Package) deb_ver=$(dpkg-deb -f "$tmp/$file" Version)
+  if [[ "$deb_pkg" != "$pkg" || "${deb_ver%-*}" != "$ver" ]]; then
+    echo "$pkg: $file trae $deb_pkg $deb_ver, no $pkg $ver; no se instala" >&2; return 1
+  fi
+  if [[ -n "$installed" ]] && ! dpkg --compare-versions "$deb_ver" gt "$installed"; then
+    echo "$pkg: $deb_ver no es más nuevo que $installed; no se instala" >&2; return 1
+  fi
   sudo apt-get install -y "$tmp/$file"
 }
 
