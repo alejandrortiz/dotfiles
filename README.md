@@ -55,6 +55,6 @@ ya configurado, no sobre uno limpio.
 | `editors/code/settings.json` | ajustes de VS Code, enlazados en macOS y Linux (`conf.<so>.yaml`). Settings Sync apagado: una sola fuente |
 | `os/mac/` | Brewfile, scripts de `~/bin` y plantillas de LaunchAgents (`__HOME__` se sustituye al instalar) |
 | `os/linux/apt/packages.txt` | paquetes de Ubuntu |
-| `os/linux/apt/github-debs.txt` | apps de Ubuntu sin repositorio apt: `os/linux/github-debs.sh` las instala y `up` las actualiza desde la última release estable de GitHub |
+| `os/linux/apt/github-debs.txt` | apps de Ubuntu sin repositorio apt: `os/linux/github-debs.sh` las instala y `up` las actualiza desde la última release estable de GitHub, verificando su firma contra la clave fijada en `os/linux/apt/keys/` |
 | `symlinks/` | enlaces: `conf.yaml` en todos los sistemas, `conf.<so>.yaml` por sistema |
 | `restoration_scripts/` | lo que no es un enlace; dotly los ejecuta al final de `dot self install` |

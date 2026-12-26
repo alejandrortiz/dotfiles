@@ -1,5 +1,7 @@
 # Apps de Ubuntu sin repositorio apt: el .deb de la última versión estable de su release de GitHub.
 # Las instala restoration_scripts/40-ubuntu-apps.sh y las actualiza `up` (las dos con os/linux/github-debs.sh).
-# repo_de_github  paquete_dpkg
-storytold/lightcraft lightcraft
-storytold/photocraft photocraft
+# Cada .deb se verifica con su firma .asc contra una clave fijada en os/linux/apt/keys/ (si no cuadra, no se instala).
+# repo_de_github  paquete_dpkg  clave
+# ArtCraft Linux Release Signing Key: 2B76 741B 414A AD6C D33E  6312 13A0 05C0 B9D7 C3ED
+storytold/lightcraft lightcraft artcraft-linux-release.asc
+storytold/photocraft photocraft artcraft-linux-release.asc
