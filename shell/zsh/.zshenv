@@ -9,3 +9,5 @@ skip_global_compinit=1
 # Shims de mise para shells no interactivas (scripts, IDE, launchd), donde .zshrc no se lee.
 # Si una herramienta no tiene version configurada, el shim delega en el binario del sistema.
 [[ ":$PATH:" == *":$HOME/.local/share/mise/shims:"* ]] || export PATH="$HOME/.local/share/mise/shims:$PATH"
+# Sin telemetría de OpenSpec.
+export OPENSPEC_TELEMETRY=0
