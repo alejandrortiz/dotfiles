@@ -23,7 +23,14 @@ die() { echo "$1" >&2; exit 1; }
 log() { echo "$(date '+%F %T') $1"; }
 copies() { ls -1t "$root"/*/????-??-??.tgz 2>/dev/null; }
 running() { pgrep -xi lightcraft >/dev/null; }
-sum() { cat "$1/catalog.snap" "$1/catalog.log" | cksum; }
+# prefs.json son los preajustes y las preferencias de la biblioteca; prepUnfinished lo cambia la app sola.
+sum() { { cat "$1/catalog.snap" "$1/catalog.log"; grep -v '"prepUnfinished"' "$1/prefs.json"; } 2>/dev/null | cksum; }
+# Empaqueta en $2 el catálogo de la carpeta $1.
+pack() {
+  local files=(catalog.snap catalog.log)
+  [[ ! -s "$1/prefs.json" ]] || files+=(prefs.json)
+  tar -czf "$2" -C "$1" "${files[@]}"
+}
 # Lo último que este equipo y el NAS tuvieron en común: sirve para saber cuál de los dos ha cambiado desde entonces.
 base() { cat "$state/base" 2>/dev/null; }
 record() { mkdir -p "$state" && printf '%s\n' "$1" >"$state/base"; rm -f "$state/avisado"; }
@@ -54,8 +61,10 @@ take_local() {
   local before
   mkdir -p "$1"
   for _ in 1 2 3; do
-    [[ -e "$library/catalog.log" ]] && before="$(sum "$library")" || before="$(cksum <"$library/catalog.snap")"
+    before="$(sum "$library")"
     cp "$library/catalog.snap" "$1/" && { cp "$library/catalog.log" "$1/" 2>/dev/null || : >"$1/catalog.log"; } || return 1
+    rm -f "$1/prefs.json"
+    [[ ! -s "$library/prefs.json" ]] || cp "$library/prefs.json" "$1/" || return 1
     [[ "$(sum "$1")" == "$before" ]] && { compact "$1"; return; }
     sleep 5
   done
@@ -63,20 +72,28 @@ take_local() {
 }
 
 # Deja en $2 el catálogo de la copia $1. -O y no -C: así un enlace metido en la copia nunca se crea en este equipo.
+# Con tope de tamaño: una copia manipulada no puede llenar el disco (el catálogo real ronda 25 MB).
 take_copy() {
   mkdir -p "$2"
-  tar -xzOf "$1" catalog.snap >"$2/catalog.snap" 2>/dev/null && tar -xzOf "$1" catalog.log >"$2/catalog.log" 2>/dev/null &&
-    [[ -s "$2/catalog.snap" ]] && compact "$2"
+  part() { tar -xzOf "$1" "$2" 2>/dev/null | head -c 1000000000; }
+  part "$1" catalog.snap >"$2/catalog.snap" && part "$1" catalog.log >"$2/catalog.log" &&
+    [[ -s "$2/catalog.snap" ]] || return 1
+  part "$1" prefs.json >"$2/prefs.json" || rm -f "$2/prefs.json" # las primeras copias no lo llevan
+  compact "$2"
 }
 
 # Sube al NAS el catálogo que hay en $1.
 push() {
-  local out old
+  local out old new
   out="$mine/$(date +%F).tgz"
-  mkdir -p "$mine" && tar -czf "$tmp/copia.tgz" -C "$1" catalog.snap catalog.log || return 1
+  # Un enlace puesto en el NAS no debe llevar la escritura a otro sitio.
+  [[ ! -L "$root" && ! -L "$mine" ]] || { log "$mine es un enlace: no se guarda"; return 1; }
+  mkdir -p "$mine" && pack "$1" "$tmp/copia.tgz" || return 1
+  rm -f "$mine"/.copia.*
+  new="$(mktemp "$mine/.copia.XXXXXX")" || return 1
   # Nombre temporal y mv: un corte del NAS a mitad no estropea la copia buena de hoy.
-  cat "$tmp/copia.tgz" >"$out.tmp" && cmp -s "$tmp/copia.tgz" "$out.tmp" && mv -f "$out.tmp" "$out" ||
-    { rm -f "$out.tmp"; return 1; }
+  cat "$tmp/copia.tgz" >"$new" && cmp -s "$tmp/copia.tgz" "$new" && mv -f "$new" "$out" ||
+    { rm -f "$new"; return 1; }
   # Solo ficheros con nombre de fecha, y solo los de este equipo.
   ls -1 "$mine"/????-??-??.tgz | sort -r | tail -n +$((keep + 1)) | while IFS= read -r old; do rm -f "$old"; done
   # Restos que macOS deja en los volúmenes de red; solo los de esta carpeta, que es nuestra.
@@ -91,11 +108,12 @@ pull() {
   mkdir -p "$library" "$state" || return 1
   if [[ -s "$library/catalog.snap" ]]; then
     [[ -e "$library/catalog.log" ]] || : >"$library/catalog.log"
-    tar -czf "$state/anterior-$(date +%Y%m%d%H%M%S).tgz" -C "$library" catalog.snap catalog.log || return 1
+    pack "$library" "$state/anterior-$(date +%Y%m%d%H%M%S).tgz" || return 1
     ls -1 "$state"/anterior-*.tgz | sort -r | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
   fi
   cp "$1/catalog.snap" "$library/catalog.snap.nuevo" && cp "$1/catalog.log" "$library/catalog.log.nuevo" && ! running ||
     { rm -f "$library"/catalog.{snap,log}.nuevo; return 1; }
+  [[ ! -s "$1/prefs.json" ]] || cp "$1/prefs.json" "$library/prefs.json" || return 1
   mv -f "$library/catalog.log.nuevo" "$library/catalog.log" && mv -f "$library/catalog.snap.nuevo" "$library/catalog.snap" ||
     return 1
   record "$(sum "$1")"
