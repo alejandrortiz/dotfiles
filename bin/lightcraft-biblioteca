@@ -58,7 +58,9 @@ restore() {
   if pgrep -xi lightcraft >/dev/null; then die "Cierra LightCraft antes de restaurar"; fi
   mkdir -p "$(dirname "$library")"
   tmp="$(mktemp -d "$(dirname "$library")/.lightcraft-restaurar.XXXXXX")" || exit 1
-  tar -xzf "$copy" -C "$tmp" catalog.snap catalog.log && [[ -s "$tmp/catalog.snap" ]] ||
+  # -O y no -C: así un enlace metido en la copia nunca se crea en este equipo.
+  tar -xzOf "$copy" catalog.snap >"$tmp/catalog.snap" && tar -xzOf "$copy" catalog.log >"$tmp/catalog.log" &&
+    [[ -s "$tmp/catalog.snap" ]] ||
     { rm -rf "$tmp"; die "La copia $copy está dañada"; }
   chmod 755 "$tmp"
   if [[ -e "$library" ]]; then

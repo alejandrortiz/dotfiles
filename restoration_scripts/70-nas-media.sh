@@ -20,7 +20,20 @@
     printf 'username=%s\npassword=%s\n' "$NAS_USER" "$pass" | sudo sh -c "umask 077; cat > $creds"
   fi
 
-  line="//$NAS_HOST/$NAS_SHARE $target cifs credentials=$creds,uid=$(id -u),gid=$(id -g),file_mode=0600,dir_mode=0700,vers=3.1.1,nosuid,nodev,nofail,_netdev,x-systemd.automount,x-systemd.idle-timeout=10min,x-systemd.mount-timeout=15s 0 0"
+  # Antes de cada montaje, la misma comprobación que bin/nas-media: que esa IP sea el NAS y no otro equipo.
+  sudo tee /etc/systemd/system/nas-media-check.service >/dev/null <<UNIT
+[Unit]
+Description=Comprueba que $NAS_HOST es el NAS antes de montar $target
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'ping -c 1 -W 2 $NAS_HOST >/dev/null && ip neigh show $NAS_HOST | grep -qi "lladdr $NAS_MAC"'
+UNIT
+  sudo systemctl daemon-reload
+
+  line="//$NAS_HOST/$NAS_SHARE $target cifs credentials=$creds,uid=$(id -u),gid=$(id -g),file_mode=0600,dir_mode=0700,vers=3.1.1,nosuid,nodev,nofail,_netdev,x-systemd.requires=nas-media-check.service,x-systemd.automount,x-systemd.idle-timeout=10min,x-systemd.mount-timeout=15s 0 0"
   if ! grep -qxF "$line" /etc/fstab; then
     sudo mkdir -p "$target"
     sudo cp /etc/fstab "/etc/fstab.bak-$(date +%Y%m%d%H%M%S)"

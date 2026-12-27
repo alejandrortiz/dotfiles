@@ -21,6 +21,7 @@ mount | grep -q " on $target (smbfs" && exit 0
 
 # 192.168.1.x es un rango muy común: en otra red esa IP puede ser de otro equipo, y no hay que mandarle el
 # usuario y la contraseña. Solo se sigue si la IP responde con la MAC del NAS.
+# Evita el error, no un ataque: alguien en la misma red podría falsificar la MAC.
 /sbin/ping -c 1 -t 2 "$NAS_HOST" >/dev/null 2>&1 || exit 75
 /usr/sbin/arp -n "$NAS_HOST" 2>/dev/null | grep -qi " at $NAS_MAC " || exit 75
 
