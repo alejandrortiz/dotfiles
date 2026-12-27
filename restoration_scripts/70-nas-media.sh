@@ -55,9 +55,9 @@ UNIT
   fi
 
   mkdir -p "$HOME/.config/systemd/user"
-  for unit in lightcraft-biblioteca.service lightcraft-biblioteca.timer; do
+  for unit in lightcraft-biblioteca.{service,timer,path}; do
     ln -sfn "${DOTFILES_PATH:-$HOME/.dotfiles}/os/linux/systemd/$unit" "$HOME/.config/systemd/user/$unit"
   done
-  systemctl --user daemon-reload && systemctl --user enable --now lightcraft-biblioteca.timer ||
+  systemctl --user daemon-reload && systemctl --user enable --now lightcraft-biblioteca.timer lightcraft-biblioteca.path ||
     echo "AVISO: nas-media: no se pudo activar la copia del catálogo de LightCraft" >&2
 )

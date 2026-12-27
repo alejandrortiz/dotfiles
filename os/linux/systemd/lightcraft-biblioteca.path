@@ -1,0 +1,8 @@
+[Unit]
+Description=Al abrir LightCraft, vigilar el catálogo para guardarlo al cerrar
+
+[Path]
+PathChanged=%h/Pictures/LightCraft Library/catalog.lock.owner
+
+[Install]
+WantedBy=paths.target
