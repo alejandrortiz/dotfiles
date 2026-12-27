@@ -17,17 +17,22 @@ copies() { ls -1t "$root"/*/*.tgz 2>/dev/null; }
 content() { tar -xzOf "$1" catalog.snap catalog.log 2>/dev/null | cksum; }
 
 save() {
-  [[ -s "$library/catalog.snap" ]] || exit 0 # aún no hay biblioteca
-  [[ -d "$media/RAW" ]] || exit 0            # NAS sin montar: la próxima vez
+  # Desde una terminal se copia siempre que haya cambios y se dice qué ha pasado. Lanzado por el sistema (la salida va
+  # a un log) calla si no puede, y copia como mucho una vez por hora.
+  local manual=false
+  [[ -t 1 ]] && manual=true
+  skip() { $manual && die "$1"; exit 0; }
+  [[ -s "$library/catalog.snap" ]] || skip "No hay biblioteca de LightCraft en $library"
+  [[ -d "$media/RAW" ]] || skip "El NAS no está montado en $media: no se ha guardado nada"
   local dir out last tmp before after try
   dir="$root/$(hostname -s)"
   out="$dir/$(date +%F).tgz"
   mkdir -p "$dir" || die "No se puede escribir en $dir"
   last="$(ls -1t "$dir"/*.tgz 2>/dev/null | head -1)"
   if [[ -n "$last" ]]; then
-    [[ "$library/catalog.snap" -nt "$last" || "$library/catalog.log" -nt "$last" ]] || exit 0
-    # Como mucho una vez por hora, aunque la app esté abierta y cambiando.
-    [[ -z "$(find "$last" -mmin -60)" ]] || exit 0
+    [[ "$library/catalog.snap" -nt "$last" || "$library/catalog.log" -nt "$last" ]] ||
+      { $manual && echo "Ya estaba guardado: $last"; exit 0; }
+    $manual || [[ -z "$(find "$last" -mmin -60)" ]] || exit 0
   fi
   tmp="$(mktemp -d)" || exit 1
   # shellcheck disable=SC2064 # se expande ahora a propósito: tmp es local
