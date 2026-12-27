@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# nas-media: monta el recurso Media del NAS en /Volumes/Media si no lo está ya.
+# En macOS lo lanza un LaunchAgent al iniciar sesión y cada 5 minutos, con la contraseña del llavero.
+# En Ubuntu lo monta systemd bajo demanda (restoration_scripts/70-nas-media.sh); aquí solo se comprueba.
+# Los datos del NAS vienen de ~/.config/nas-media.conf (repo privado myelin). Fuera de casa no hace nada.
+set -uo pipefail
+
+conf="$HOME/.config/nas-media.conf"
+[[ -r "$conf" ]] || { echo "Falta $conf (lo enlaza myelin)" >&2; exit 1; }
+# shellcheck source=/dev/null
+. "$conf" # NAS_HOST NAS_MAC NAS_SHARE NAS_USER
+target="/Volumes/$NAS_SHARE"
+
+if [[ "$(uname -s)" != Darwin ]]; then
+  ls "$target/" >/dev/null 2>&1 && mount | grep -q " on $target type cifs" && exit 0
+  echo "$target no está montado: repite ~/.dotfiles/bootstrap.sh" >&2
+  exit 1
+fi
+
+mount | grep -q " on $target (smbfs" && exit 0
+
+# 192.168.1.x es un rango muy común: en otra red esa IP puede ser de otro equipo, y no hay que mandarle el
+# usuario y la contraseña. Solo se sigue si la IP responde con la MAC del NAS.
+# Evita el error, no un ataque: alguien en la misma red podría falsificar la MAC.
+/sbin/ping -c 1 -t 2 "$NAS_HOST" >/dev/null 2>&1 || exit 75
+/usr/sbin/arp -n "$NAS_HOST" 2>/dev/null | grep -qi " at $NAS_MAC " || exit 75
+
+# Sin contraseña guardada, macOS abriría un diálogo cada 5 minutos.
+if ! /usr/bin/security find-internet-password -s "$NAS_HOST" -a "$NAS_USER" >/dev/null 2>&1; then
+  echo "Sin contraseña en el llavero. Una sola vez: open 'smb://$NAS_USER@$NAS_HOST/$NAS_SHARE' y marca «Recordar»" >&2
+  exit 1
+fi
+/usr/bin/osascript -e "mount volume \"smb://$NAS_USER@$NAS_HOST/$NAS_SHARE\"" >/dev/null || exit 1
+echo "$(date '+%F %T') montado $target"

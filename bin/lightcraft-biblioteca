@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# lightcraft-biblioteca: copia el catálogo de LightCraft (álbumes, valoraciones, ediciones) en el NAS.
+#   lightcraft-biblioteca guardar             copia si hay cambios (lo lanza solo el sistema; una copia por día)
+#   lightcraft-biblioteca lista               copias que hay, la más reciente primero
+#   lightcraft-biblioteca restaurar [COPIA]   trae la más reciente, o la indicada, a este equipo
+# No copia los originales (ya están en el NAS) ni las miniaturas (se regeneran).
+# No sincroniza: trabaja en un equipo cada vez y restaura al cambiar.
+set -uo pipefail
+
+library="${LIGHTCRAFT_LIBRARY:-$HOME/Pictures/LightCraft Library}"
+media="${NAS_MEDIA:-/Volumes/Media}"
+root="$media/RAW/.lightcraft"
+keep=14
+
+die() { echo "$1" >&2; exit 1; }
+copies() { ls -1t "$root"/*/*.tgz 2>/dev/null; }
+content() { tar -xzOf "$1" catalog.snap catalog.log 2>/dev/null | cksum; }
+
+save() {
+  [[ -s "$library/catalog.snap" ]] || exit 0 # aún no hay biblioteca
+  [[ -d "$media/RAW" ]] || exit 0            # NAS sin montar: la próxima vez
+  local dir out last tmp before after try
+  dir="$root/$(hostname -s)"
+  out="$dir/$(date +%F).tgz"
+  mkdir -p "$dir" || die "No se puede escribir en $dir"
+  last="$(ls -1t "$dir"/*.tgz 2>/dev/null | head -1)"
+  if [[ -n "$last" ]]; then
+    [[ "$library/catalog.snap" -nt "$last" || "$library/catalog.log" -nt "$last" ]] || exit 0
+    # Como mucho una vez por hora, aunque la app esté abierta y cambiando.
+    [[ -z "$(find "$last" -mmin -60)" ]] || exit 0
+  fi
+  tmp="$(mktemp -d)" || exit 1
+  # shellcheck disable=SC2064 # se expande ahora a propósito: tmp es local
+  trap "rm -rf '$tmp'" EXIT
+  # La app puede escribir (o compactar el log dentro del snap) a mitad: solo vale si nada cambió al copiar.
+  for try in 1 2 3; do
+    before="$(ls -lT "$library"/catalog.{snap,log} 2>/dev/null || ls -l --full-time "$library"/catalog.{snap,log})"
+    cp "$library/catalog.snap" "$library/catalog.log" "$tmp/" || exit 1
+    after="$(ls -lT "$library"/catalog.{snap,log} 2>/dev/null || ls -l --full-time "$library"/catalog.{snap,log})"
+    [[ "$before" == "$after" ]] && break
+    [[ "$try" == 3 ]] && die "El catálogo no para de cambiar; se reintenta luego"
+    sleep 5
+  done
+  tar -czf "$tmp/copia.tgz" -C "$tmp" catalog.snap catalog.log || exit 1
+  # Nombre temporal y mv: un corte del NAS a mitad no estropea la copia buena de hoy.
+  cp "$tmp/copia.tgz" "$out.tmp" && [[ "$(content "$out.tmp")" == "$(content "$tmp/copia.tgz")" ]] ||
+    { rm -f "$out.tmp"; die "La copia en el NAS no coincide"; }
+  mv -f "$out.tmp" "$out" || exit 1
+  # Solo ficheros con nombre de fecha, y solo los de este equipo.
+  ls -1 "$dir"/????-??-??.tgz | sort -r | tail -n +$((keep + 1)) | while IFS= read -r old; do rm -f "$old"; done
+  echo "$(date '+%F %T') guardado $out"
+}
+
+restore() {
+  local copy="${1:-}" tmp
+  [[ -n "$copy" ]] || copy="$(copies | head -1)"
+  [[ -n "$copy" && -f "$copy" ]] || die "No hay copias en $root (¿está montado el NAS?)"
+  if pgrep -xi lightcraft >/dev/null; then die "Cierra LightCraft antes de restaurar"; fi
+  mkdir -p "$(dirname "$library")"
+  tmp="$(mktemp -d "$(dirname "$library")/.lightcraft-restaurar.XXXXXX")" || exit 1
+  # -O y no -C: así un enlace metido en la copia nunca se crea en este equipo.
+  tar -xzOf "$copy" catalog.snap >"$tmp/catalog.snap" && tar -xzOf "$copy" catalog.log >"$tmp/catalog.log" &&
+    [[ -s "$tmp/catalog.snap" ]] ||
+    { rm -rf "$tmp"; die "La copia $copy está dañada"; }
+  chmod 755 "$tmp"
+  if [[ -e "$library" ]]; then
+    local aside
+    aside="$library.antes-$(date +%Y%m%d%H%M%S)"
+    mv "$library" "$aside" || exit 1
+    echo "La biblioteca que había queda en: $aside"
+  fi
+  mv "$tmp" "$library" && echo "Restaurada $copy"
+}
+
+case "${1:-}" in
+  guardar) save ;;
+  lista) copies ;;
+  restaurar) restore "${2:-}" ;;
+  *) sed -n '2,7p' "$0" | cut -c3-; exit 2 ;;
+esac

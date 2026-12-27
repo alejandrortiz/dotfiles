@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.alesquare.nas-media</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__HOME__/.dotfiles/bin/nas-media</string>
+  </array>
+  <!-- Al iniciar sesión y cada 5 min: tras dormir o volver a casa se vuelve a montar solo -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StartInterval</key>
+  <integer>300</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/nas-media.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/nas-media.log</string>
+</dict>
+</plist>

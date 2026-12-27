@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.alesquare.lightcraft-biblioteca</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/open</string>
+    <string>-gj</string>
+    <string>__HOME__/Applications/LightCraft Biblioteca.app</string>
+  </array>
+  <!-- Cada hora. Va por una app y no por bash: macOS no deja a launchd escribir en volúmenes de red
+       (ver restoration_scripts/30-macos-launchd.sh) -->
+  <key>StartInterval</key>
+  <integer>3600</integer>
+  <key>StandardOutPath</key>
+  <string>__HOME__/Library/Logs/lightcraft-biblioteca.log</string>
+  <key>StandardErrorPath</key>
+  <string>__HOME__/Library/Logs/lightcraft-biblioteca.log</string>
+</dict>
+</plist>
