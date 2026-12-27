@@ -1,0 +1,9 @@
+[Unit]
+Description=Copia del catálogo de LightCraft en el NAS, cada hora
+
+[Timer]
+OnStartupSec=5min
+OnUnitActiveSec=1h
+
+[Install]
+WantedBy=timers.target

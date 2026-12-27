@@ -1,0 +1,6 @@
+[Unit]
+Description=Copia del catálogo de LightCraft en el NAS
+
+[Service]
+Type=oneshot
+ExecStart=%h/.dotfiles/bin/lightcraft-biblioteca guardar

@@ -46,7 +46,13 @@ ya configurado, no sobre uno limpio.
    ajustes, atajos y temas ya están enlazados desde `herdr/app/`. Para el hook de Claude Code, `herdr integration install
    claude` y luego pasa sus entradas a `~/.engram/claude/settings.local.json` y repite `~/.engram/install.sh`
    (ver el README de engram): si no, engram lo ve como un cambio hecho fuera del repo.
-6. Abre una terminal nueva y ejecuta `check-setup`: comprueba todo lo anterior y, de lo que falle, dice cómo arreglarlo.
+6. **NAS y LightCraft**: `Media` se monta solo en `/Volumes/Media` en los dos sistemas (`bin/nas-media`; los datos del
+   NAS vienen de myelin). La contraseña se da una sola vez: en macOS, `open 'smb://…'` (lo dice `nas-media`) y marcar
+   «Recordar»; en Ubuntu la pide el bootstrap. En macOS, además, la app «LightCraft Biblioteca» pide una vez acceso a
+   volúmenes de red: Permitir. El catálogo de LightCraft (álbumes, valoraciones, ediciones) se copia
+   solo al NAS cada vez que cambia; para traerlo a este equipo: `lightcraft-biblioteca restaurar`. No es una
+   sincronización: usa LightCraft en un equipo cada vez y restaura al cambiar.
+7. Abre una terminal nueva y ejecuta `check-setup`: comprueba todo lo anterior y, de lo que falle, dice cómo arreglarlo.
 
 ## Qué va dónde
 

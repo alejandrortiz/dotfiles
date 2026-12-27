@@ -1,5 +1,6 @@
 build-essential
 ca-certificates
+cifs-utils
 curl
 fonts-firacode
 fzf

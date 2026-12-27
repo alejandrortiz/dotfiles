@@ -77,6 +77,12 @@ if [[ -d "$HOME/.myelin/.git" ]]; then
   [[ -e "$HOME/.gitconfig-alesquare" ]] || bad "Falta ~/.gitconfig-alesquare (lo enlaza myelin)" "repite ~/.dotfiles/bootstrap.sh"
 else todo "myelin sin clonar" "con el SSH funcionando, repite ~/.dotfiles/bootstrap.sh"; fi
 
+# ── NAS ───────────────────────────────────────────────────────────
+section "NAS (Media)"
+if [[ ! -r "$HOME/.config/nas-media.conf" ]]; then todo "Falta ~/.config/nas-media.conf" "lo enlaza myelin: repite ~/.dotfiles/bootstrap.sh"
+elif nas_msg=$("${DOTFILES_PATH:-$HOME/.dotfiles}/bin/nas-media" 2>&1); then ok "Media montado"
+else todo "Media sin montar" "${nas_msg:-el NAS no responde en esta red (normal fuera de casa)}"; fi
+
 # ── Homelab ───────────────────────────────────────────────────────
 section "Homelab (~/Code/homelab)"
 hl="$HOME/Code/homelab"
