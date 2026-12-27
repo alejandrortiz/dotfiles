@@ -31,9 +31,19 @@ Wants=network-online.target
 Type=oneshot
 ExecStart=/bin/sh -c 'ping -c 1 -W 2 $NAS_HOST >/dev/null && ip neigh show $NAS_HOST | grep -qi "lladdr $NAS_MAC"'
 UNIT
+  # La dependencia va en la unidad .mount y no en fstab: con x-systemd.automount, fstab podría ponérsela al
+  # automontaje, y entonces no se comprobaría en cada montaje.
+  dropin="/etc/systemd/system/$(systemd-escape -p --suffix=mount "$target").d"
+  sudo mkdir -p "$dropin"
+  printf '[Unit]\nRequires=nas-media-check.service\nAfter=nas-media-check.service\n' |
+    sudo tee "$dropin/check.conf" >/dev/null
+  if ! sudo test -s "$dropin/check.conf" || ! sudo test -s /etc/systemd/system/nas-media-check.service; then
+    echo "AVISO: nas-media: no se pudo crear la comprobación del NAS; no se configura el montaje" >&2
+    exit 0
+  fi
   sudo systemctl daemon-reload
 
-  line="//$NAS_HOST/$NAS_SHARE $target cifs credentials=$creds,uid=$(id -u),gid=$(id -g),file_mode=0600,dir_mode=0700,vers=3.1.1,nosuid,nodev,nofail,_netdev,x-systemd.requires=nas-media-check.service,x-systemd.automount,x-systemd.idle-timeout=10min,x-systemd.mount-timeout=15s 0 0"
+  line="//$NAS_HOST/$NAS_SHARE $target cifs credentials=$creds,uid=$(id -u),gid=$(id -g),file_mode=0600,dir_mode=0700,vers=3.1.1,nosuid,nodev,nofail,_netdev,x-systemd.automount,x-systemd.idle-timeout=10min,x-systemd.mount-timeout=15s 0 0"
   if ! grep -qxF "$line" /etc/fstab; then
     sudo mkdir -p "$target"
     sudo cp /etc/fstab "/etc/fstab.bak-$(date +%Y%m%d%H%M%S)"
