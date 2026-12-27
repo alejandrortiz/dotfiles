@@ -6,12 +6,18 @@
   <string>com.alesquare.lightcraft-biblioteca</string>
   <key>ProgramArguments</key>
   <array>
-    <string>/usr/bin/open</string>
-    <string>-gj</string>
-    <string>__HOME__/Applications/LightCraft Biblioteca.app</string>
+    <string>__HOME__/.dotfiles/bin/lightcraft-biblioteca</string>
+    <string>vigilar</string>
   </array>
-  <!-- Cada hora. Va por una app y no por bash: macOS no deja a launchd escribir en volúmenes de red
-       (ver restoration_scripts/30-macos-launchd.sh) -->
+  <!-- Al iniciar sesión, al montarse el NAS, al abrir LightCraft (escribe catalog.lock.owner) y cada hora. Mientras
+       LightCraft esté abierto, «vigilar» sigue en marcha para guardar al cerrarlo. -->
+  <key>RunAtLoad</key>
+  <true/>
+  <key>WatchPaths</key>
+  <array>
+    <string>/Volumes</string>
+    <string>__HOME__/Pictures/LightCraft Library/catalog.lock.owner</string>
+  </array>
   <key>StartInterval</key>
   <integer>3600</integer>
   <key>StandardOutPath</key>

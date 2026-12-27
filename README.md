@@ -49,9 +49,10 @@ ya configurado, no sobre uno limpio.
 6. **NAS y LightCraft**: `Media` se monta solo en `/Volumes/Media` en los dos sistemas (`bin/nas-media`; los datos del
    NAS vienen de myelin). La contraseña se da una sola vez: en macOS, `open 'smb://…'` (lo dice `nas-media`) y marcar
    «Recordar»; en Ubuntu la pide el bootstrap. En macOS, además, la app «LightCraft Biblioteca» pide una vez acceso a
-   volúmenes de red: Permitir. El catálogo de LightCraft (álbumes, valoraciones, ediciones) se copia
-   solo al NAS cada vez que cambia; para traerlo a este equipo: `lightcraft-biblioteca restaurar`. No es una
-   sincronización: usa LightCraft en un equipo cada vez y restaura al cambiar.
+   volúmenes de red: Permitir. El catálogo de LightCraft (álbumes, carpetas, valoraciones, ediciones) va solo: se
+   guarda en el NAS cada hora y al cerrar la app, y cada equipo trae el más nuevo al iniciar sesión. Usa LightCraft en
+   un equipo cada vez: si cambia en dos a la vez no se toca nada y sale un aviso para elegir
+   (`lightcraft-biblioteca guardar` o `restaurar`). Las fotos se importan con *Add*, no *Copy*: así no se duplican.
 7. Abre una terminal nueva y ejecuta `check-setup`: comprueba todo lo anterior y, de lo que falle, dice cómo arreglarlo.
 
 ## Qué va dónde

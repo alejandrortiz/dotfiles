@@ -1,85 +1,189 @@
 #!/usr/bin/env bash
-# lightcraft-biblioteca: copia el catálogo de LightCraft (álbumes, valoraciones, ediciones) en el NAS.
-#   lightcraft-biblioteca guardar             copia si hay cambios (lo lanza solo el sistema; una copia por día)
+# lightcraft-biblioteca: los mismos álbumes, carpetas y ediciones de LightCraft en todos los equipos, a través del NAS.
+#   lightcraft-biblioteca guardar             copia el catálogo de este equipo en el NAS; pasa a ser el bueno
 #   lightcraft-biblioteca lista               copias que hay, la más reciente primero
 #   lightcraft-biblioteca restaurar [COPIA]   trae la más reciente, o la indicada, a este equipo
-# No copia los originales (ya están en el NAS) ni las miniaturas (se regeneran).
-# No sincroniza: trabaja en un equipo cada vez y restaura al cambiar.
+# Lo normal es no usarlo a mano. El sistema lanza «vigilar», que al iniciar sesión trae el catálogo si en otro equipo
+# hay uno más nuevo, y lo guarda cada hora y al cerrar LightCraft. Si ha cambiado en los dos sitios no toca nada: avisa.
+# Las fotos no se copian nunca (ya están en el NAS), ni las miniaturas (se regeneran).
 set -uo pipefail
 
 library="${LIGHTCRAFT_LIBRARY:-$HOME/Pictures/LightCraft Library}"
 media="${NAS_MEDIA:-/Volumes/Media}"
 root="$media/RAW/.lightcraft"
+mine="$root/$(hostname -s)"
+state="${XDG_STATE_HOME:-$HOME/.local/state}/lightcraft-biblioteca"
 keep=14
+cli="$(command -v lightcraft-cli || echo /Applications/LightCraft.app/Contents/MacOS/lightcraft-cli)"
+
+tmp="$(mktemp -d)" || exit 1
+trap 'rm -rf "$tmp"' EXIT
 
 die() { echo "$1" >&2; exit 1; }
-copies() { ls -1t "$root"/*/*.tgz 2>/dev/null; }
-content() { tar -xzOf "$1" catalog.snap catalog.log 2>/dev/null | cksum; }
+log() { echo "$(date '+%F %T') $1"; }
+copies() { ls -1t "$root"/*/????-??-??.tgz 2>/dev/null; }
+running() { pgrep -xi lightcraft >/dev/null; }
+sum() { cat "$1/catalog.snap" "$1/catalog.log" | cksum; }
+# Lo último que este equipo y el NAS tuvieron en común: sirve para saber cuál de los dos ha cambiado desde entonces.
+base() { cat "$state/base" 2>/dev/null; }
+record() { mkdir -p "$state" && printf '%s\n' "$1" >"$state/base"; rm -f "$state/avisado"; }
 
-save() {
-  # Desde una terminal se copia siempre que haya cambios y se dice qué ha pasado. Lanzado por el sistema (la salida va
-  # a un log) calla si no puede, y copia como mucho una vez por hora.
-  local manual=false
-  [[ -t 1 ]] && manual=true
-  skip() { $manual && die "$1"; exit 0; }
-  [[ -s "$library/catalog.snap" ]] || skip "No hay biblioteca de LightCraft en $library"
-  [[ -d "$media/RAW" ]] || skip "El NAS no está montado en $media: no se ha guardado nada"
-  local dir out last tmp before after try
-  dir="$root/$(hostname -s)"
-  out="$dir/$(date +%F).tgz"
-  mkdir -p "$dir" || die "No se puede escribir en $dir"
-  last="$(ls -1t "$dir"/*.tgz 2>/dev/null | head -1)"
-  if [[ -n "$last" ]]; then
-    [[ "$library/catalog.snap" -nt "$last" || "$library/catalog.log" -nt "$last" ]] ||
-      { $manual && echo "Ya estaba guardado: $last"; exit 0; }
-    $manual || [[ -z "$(find "$last" -mmin -60)" ]] || exit 0
+# Aviso en pantalla, una vez por situación ($1) y no en cada pasada.
+notify() {
+  log "$2"
+  [[ "$(cat "$state/avisado" 2>/dev/null)" == "$1" ]] && return
+  mkdir -p "$state" && printf '%s\n' "$1" >"$state/avisado"
+  if [[ "$(uname -s)" == Darwin ]]; then
+    /usr/bin/osascript -e 'on run a' -e 'display notification (item 1 of a) with title "LightCraft"' -e 'end run' "$2" >/dev/null 2>&1
+  else
+    notify-send LightCraft "$2" 2>/dev/null
   fi
-  tmp="$(mktemp -d)" || exit 1
-  # shellcheck disable=SC2064 # se expande ahora a propósito: tmp es local
-  trap "rm -rf '$tmp'" EXIT
-  # La app puede escribir (o compactar el log dentro del snap) a mitad: solo vale si nada cambió al copiar.
-  for try in 1 2 3; do
-    before="$(ls -lT "$library"/catalog.{snap,log} 2>/dev/null || ls -l --full-time "$library"/catalog.{snap,log})"
-    cp "$library/catalog.snap" "$library/catalog.log" "$tmp/" || exit 1
-    after="$(ls -lT "$library"/catalog.{snap,log} 2>/dev/null || ls -l --full-time "$library"/catalog.{snap,log})"
-    [[ "$before" == "$after" ]] && break
-    [[ "$try" == 3 ]] && die "El catálogo no para de cambiar; se reintenta luego"
+  return 0
+}
+
+# LightCraft reescribe el catálogo al abrirse aunque no cambie nada. Compactado con su propia herramienta, el mismo
+# contenido da siempre los mismos bytes, y de paso se comprueba que esta versión sabe leerlo.
+compact() {
+  [[ -x "$cli" ]] || return 0
+  "$cli" run --library "$1" library.info >/dev/null 2>&1 || return 1
+  [[ -e "$1/catalog.log" ]] || : >"$1/catalog.log"
+}
+
+# Deja en $1 el catálogo de este equipo. La app puede escribir a mitad: solo vale si nada cambió al copiar.
+take_local() {
+  local before
+  mkdir -p "$1"
+  for _ in 1 2 3; do
+    [[ -e "$library/catalog.log" ]] && before="$(sum "$library")" || before="$(cksum <"$library/catalog.snap")"
+    cp "$library/catalog.snap" "$1/" && { cp "$library/catalog.log" "$1/" 2>/dev/null || : >"$1/catalog.log"; } || return 1
+    [[ "$(sum "$1")" == "$before" ]] && { compact "$1"; return; }
     sleep 5
   done
-  tar -czf "$tmp/copia.tgz" -C "$tmp" catalog.snap catalog.log || exit 1
+  return 1
+}
+
+# Deja en $2 el catálogo de la copia $1. -O y no -C: así un enlace metido en la copia nunca se crea en este equipo.
+take_copy() {
+  mkdir -p "$2"
+  tar -xzOf "$1" catalog.snap >"$2/catalog.snap" 2>/dev/null && tar -xzOf "$1" catalog.log >"$2/catalog.log" 2>/dev/null &&
+    [[ -s "$2/catalog.snap" ]] && compact "$2"
+}
+
+# Sube al NAS el catálogo que hay en $1.
+push() {
+  local out old
+  out="$mine/$(date +%F).tgz"
+  mkdir -p "$mine" && tar -czf "$tmp/copia.tgz" -C "$1" catalog.snap catalog.log || return 1
   # Nombre temporal y mv: un corte del NAS a mitad no estropea la copia buena de hoy.
-  cp "$tmp/copia.tgz" "$out.tmp" && [[ "$(content "$out.tmp")" == "$(content "$tmp/copia.tgz")" ]] ||
-    { rm -f "$out.tmp"; die "La copia en el NAS no coincide"; }
-  mv -f "$out.tmp" "$out" || exit 1
+  cat "$tmp/copia.tgz" >"$out.tmp" && cmp -s "$tmp/copia.tgz" "$out.tmp" && mv -f "$out.tmp" "$out" ||
+    { rm -f "$out.tmp"; return 1; }
   # Solo ficheros con nombre de fecha, y solo los de este equipo.
-  ls -1 "$dir"/????-??-??.tgz | sort -r | tail -n +$((keep + 1)) | while IFS= read -r old; do rm -f "$old"; done
-  echo "$(date '+%F %T') guardado $out"
+  ls -1 "$mine"/????-??-??.tgz | sort -r | tail -n +$((keep + 1)) | while IFS= read -r old; do rm -f "$old"; done
+  # Restos que macOS deja en los volúmenes de red; solo los de esta carpeta, que es nuestra.
+  rm -f "$root"/._* "$mine"/._*
+  record "$(sum "$1")"
+  log "guardado $out"
+}
+
+# Pone en este equipo el catálogo que hay en $1. El que había queda en $state (los 3 últimos); lo demás no se toca.
+pull() {
+  local old
+  mkdir -p "$library" "$state" || return 1
+  if [[ -s "$library/catalog.snap" ]]; then
+    [[ -e "$library/catalog.log" ]] || : >"$library/catalog.log"
+    tar -czf "$state/anterior-$(date +%Y%m%d%H%M%S).tgz" -C "$library" catalog.snap catalog.log || return 1
+    ls -1 "$state"/anterior-*.tgz | sort -r | tail -n +4 | while IFS= read -r old; do rm -f "$old"; done
+  fi
+  cp "$1/catalog.snap" "$library/catalog.snap.nuevo" && cp "$1/catalog.log" "$library/catalog.log.nuevo" && ! running ||
+    { rm -f "$library"/catalog.{snap,log}.nuevo; return 1; }
+  mv -f "$library/catalog.log.nuevo" "$library/catalog.log" && mv -f "$library/catalog.snap.nuevo" "$library/catalog.snap" ||
+    return 1
+  record "$(sum "$1")"
+}
+
+# Lo que hace el sistema solo, sin nadie delante.
+auto() {
+  local newest here="" there="" from blank=true
+  [[ -d "$media/RAW" ]] || return 0
+  newest="$(copies | head -1)"
+  if [[ -s "$library/catalog.snap" ]]; then
+    take_local "$tmp/local" || { log "no se pudo leer el catálogo de este equipo; se reintenta luego"; return 0; }
+    here="$(sum "$tmp/local")"
+    # Una biblioteca recién creada ocupa unos bytes. No cuenta como cambio: subirla vaciaría los demás equipos.
+    [[ $(cat "$tmp/local"/catalog.{snap,log} | wc -c) -lt 4096 ]] || blank=false
+  fi
+  [[ -n "$newest" ]] || { $blank || push "$tmp/local"; return; }
+  take_copy "$newest" "$tmp/nas" ||
+    { notify "ilegible $newest" "No se puede leer la copia del NAS; quizá haya que actualizar LightCraft aquí"; return 0; }
+  there="$(sum "$tmp/nas")"
+  from="$(basename "$(dirname "$newest")")"
+
+  if [[ "$here" == "$there" ]]; then
+    [[ "$(base)" == "$here" ]] || record "$here"
+  elif ! $blank && { [[ "$there" == "$(base)" ]] || [[ -z "$(base)" && "$newest" == "$mine/"* ]]; }; then
+    # Solo ha cambiado este equipo. Con la app abierta, como mucho una vez por hora.
+    running && [[ -n "$(find "$newest" -mmin -59)" ]] && return 0
+    push "$tmp/local"
+  elif $blank || [[ "$here" == "$(base)" ]]; then
+    # Solo ha cambiado el NAS, o aquí no hay nada todavía.
+    running && { notify "cerrar $there" "Hay un catálogo más reciente de $from. Cierra LightCraft y se cargará solo"; return 0; }
+    pull "$tmp/nas" && notify "traido $there" "Catálogo actualizado desde $from"
+  else
+    notify "conflicto $here $there" "El catálogo ha cambiado aquí y en $from. En una terminal: «lightcraft-biblioteca guardar» deja el de este equipo; «restaurar», el otro"
+  fi
+}
+
+save() {
+  [[ -s "$library/catalog.snap" ]] || die "No hay biblioteca de LightCraft en $library"
+  [[ -d "$media/RAW" ]] || die "El NAS no está montado en $media: no se ha guardado nada"
+  local newest
+  take_local "$tmp/local" || die "No se pudo leer el catálogo (¿está cambiando?); prueba otra vez"
+  newest="$(copies | head -1)"
+  if [[ -n "$newest" ]] && take_copy "$newest" "$tmp/nas" && [[ "$(sum "$tmp/local")" == "$(sum "$tmp/nas")" ]]; then
+    record "$(sum "$tmp/local")"
+    echo "Ya estaba guardado: $newest"
+  else
+    push "$tmp/local" || die "No se pudo guardar en $mine"
+  fi
 }
 
 restore() {
-  local copy="${1:-}" tmp
-  [[ -n "$copy" ]] || copy="$(copies | head -1)"
+  local newest copy
+  newest="$(copies | head -1)"
+  copy="${1:-$newest}"
   [[ -n "$copy" && -f "$copy" ]] || die "No hay copias en $root (¿está montado el NAS?)"
-  if pgrep -xi lightcraft >/dev/null; then die "Cierra LightCraft antes de restaurar"; fi
-  mkdir -p "$(dirname "$library")"
-  tmp="$(mktemp -d "$(dirname "$library")/.lightcraft-restaurar.XXXXXX")" || exit 1
-  # -O y no -C: así un enlace metido en la copia nunca se crea en este equipo.
-  tar -xzOf "$copy" catalog.snap >"$tmp/catalog.snap" && tar -xzOf "$copy" catalog.log >"$tmp/catalog.log" &&
-    [[ -s "$tmp/catalog.snap" ]] ||
-    { rm -rf "$tmp"; die "La copia $copy está dañada"; }
-  chmod 755 "$tmp"
-  if [[ -e "$library" ]]; then
-    local aside
-    aside="$library.antes-$(date +%Y%m%d%H%M%S)"
-    mv "$library" "$aside" || exit 1
-    echo "La biblioteca que había queda en: $aside"
+  running && die "Cierra LightCraft antes de restaurar"
+  take_copy "$copy" "$tmp/nas" || die "La copia $copy está dañada o es de una versión más nueva de LightCraft"
+  pull "$tmp/nas" || die "No se pudo restaurar; el catálogo de este equipo no se ha tocado"
+  echo "Restaurada $copy"
+  if [[ "$copy" != "$newest" && -n "$newest" ]] && take_copy "$newest" "$tmp/ultima"; then
+    # Elegida a propósito: cuenta como cambio de este equipo, y la siguiente pasada la sube en vez de deshacerla.
+    record "$(sum "$tmp/ultima")"
+    echo "No era la más reciente: ahora pasará a ser la buena en todos los equipos"
   fi
-  mv "$tmp" "$library" && echo "Restaurada $copy"
+  echo "El catálogo que había queda en $state"
+}
+
+# Una pasada; si LightCraft está abierto, además una cada hora y otra al cerrarlo.
+watch() {
+  # En macOS pasa por la app, que es la que tiene permiso para escribir en el NAS (30-macos-launchd.sh).
+  local n=0 app="$HOME/Applications/LightCraft Biblioteca.app"
+  pass() { if [[ -d "$app" ]]; then /usr/bin/open -gjW "$app"; else "$0" auto; fi; }
+  pass
+  running || return 0
+  while running; do
+    sleep 5
+    ((++n % 720)) || pass
+  done
+  pass
 }
 
 case "${1:-}" in
-  guardar) save ;;
+  # La app de macOS llama a «guardar» sin terminal: es la pasada automática. Cambiarla obligaría a dar el permiso otra vez.
+  guardar) if [[ -t 1 ]]; then save; else auto; fi ;;
+  auto) auto ;;
+  vigilar) watch ;;
   lista) copies ;;
   restaurar) restore "${2:-}" ;;
-  *) sed -n '2,7p' "$0" | cut -c3-; exit 2 ;;
+  *) sed -n '2,8p' "$0" | cut -c3-; exit 2 ;;
 esac

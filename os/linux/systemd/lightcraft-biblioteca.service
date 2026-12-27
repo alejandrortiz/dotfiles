@@ -1,6 +1,7 @@
 [Unit]
-Description=Copia del catálogo de LightCraft en el NAS
+Description=Catálogo de LightCraft al día con el NAS
 
 [Service]
-Type=oneshot
-ExecStart=%h/.dotfiles/bin/lightcraft-biblioteca guardar
+# «vigilar» sigue en marcha mientras LightCraft esté abierto, para guardar al cerrarlo.
+Type=exec
+ExecStart=%h/.dotfiles/bin/lightcraft-biblioteca vigilar
