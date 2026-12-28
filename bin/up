@@ -59,7 +59,9 @@ fi
 # ── Sistema y aplicaciones ─────────────────────────────────────────
 if [[ "$(uname -s)" == Darwin ]]; then
   step "Homebrew: índice" brew update
-  step "Homebrew: fórmulas y apps" brew upgrade # incluye mise y Claude Code (cask)
+  # Incluye mise y Claude Code (cask). Sin --greedy-auto-updates, brew se salta las apps que se actualizan solas
+  # (Chrome, Docker, 1Password, VS Code...).
+  step "Homebrew: fórmulas y apps" brew upgrade --greedy-auto-updates
   has mas && step "App Store" mas upgrade
   step "Homebrew: limpieza" brew cleanup
 elif has apt-get; then
